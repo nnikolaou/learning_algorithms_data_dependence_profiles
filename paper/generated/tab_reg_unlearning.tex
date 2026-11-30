@@ -1,0 +1,23 @@
+\begin{tabular}{lrrrr}\toprule
+Learner & UNL$^\dagger$, memorised ($10^{-2}\sigma_y$) & UNL, random ($10^{-2}\sigma_y$) & forgotten (\%) & mean rank\\\midrule
+\textbf{DP-RF($\varepsilon{=}1$)}& \textbf{0.22} & \textbf{0.16} & 0 & \textbf{1.0} \\
+DP-RF($\varepsilon{=}8$) & 0.48 & 0.34 & 0 & 2.2\\
+kNN & 0.80 & 0.55 & 70 & 3.3\\
+SVR & 1.27 & 0.62 & 100 & 5.5\\
+DP-SSP($\varepsilon{=}8$) & 1.10 & 0.69 & 0 & 6.5\\
+BayesRidge & 1.69 & 0.44 & 40 & 7.1\\
+DP-SSP($\varepsilon{=}1$) & 1.63 & 2.01 & 0 & 7.5\\
+Ridge & 1.86 & 0.55 & 60 & 7.8\\
+OLS & 1.88 & 0.62 & 60 & 8.8\\
+ET & 3.98 & 3.72 & 100 & 9.1\\
+RF & 5.11 & 3.89 & 100 & 11.4\\
+MLP & 4.95 & 3.10 & 100 & 11.8\\
+SGD-MLP & 6.49 & 5.76 & 60 & 12.4\\
+GBT & 6.77 & 5.34 & 100 & 13.2\\
+CART & 10.86 & 8.88 & 100 & 14.6\\
+AdaBoost & 9.17 & 8.25 & 100 & 15.6\\
+Noisy-MLP & 10.82 & 10.64 & 80 & 16.3\\
+DP-MLP($\varepsilon{=}8$) & 13.79 & 13.42 & 60 & 17.0\\
+DP-MLP($\varepsilon{=}1$) & 88.83 & 89.67 & 100 & 19.1\\
+LapLabel-Ridge & 154.85 & 133.01 & 100 & 19.9\\
+\bottomrule\end{tabular}

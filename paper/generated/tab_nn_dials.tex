@@ -1,0 +1,20 @@
+\begin{tabular}{llrrrrrrr}\toprule
+Dial & setting & acc.\ (\%) & N@90 & flip (\%) & f-CMI & MEM (\%) & MIA (\%) & UNL (\%)\\\midrule
+width & $H=2$ & 83.1 & \textbf{381} & 1.2 & \textbf{0.035} & \textbf{6.9} & \textbf{6.4} & \textbf{3.29} \\
+width & $H=8$ & 87.3 & 786 & 1.6 & 0.080 & 11.1 & 12.4 & 4.13\\
+width & $H=32$ & 87.6 & 583 & 1.0 & 0.090 & 11.7 & 14.4 & 5.41\\
+width & $H=128$ & \textbf{87.9} & 870 & \textbf{0.8} & 0.092 & 11.8 & 13.6 & 4.13\\
+width & $H=512$ & 87.6 & 524 & 1.1 & 0.094 & 12.4 & 13.5 & 4.21\\
+\midrule
+width + w.d. & $H=2$ & 81.8 & \textbf{280} & 1.0 & \textbf{0.024} & \textbf{5.0} & \textbf{6.4} & 4.90\\
+width + w.d. & $H=8$ & 84.4 & 483 & 0.9 & 0.034 & 6.7 & 8.6 & \textbf{4.30} \\
+width + w.d. & $H=32$ & 86.4 & 449 & 0.7 & 0.039 & 7.1 & 9.1 & 4.99\\
+width + w.d. & $H=128$ & \textbf{86.9} & 350 & \textbf{0.6} & 0.037 & 6.9 & 8.2 & 4.84\\
+width + w.d. & $H=512$ & 85.9 & 470 & \textbf{0.6} & 0.036 & 6.3 & 6.9 & 7.78\\
+\midrule
+dropout & $p=0$ & 87.9 & 870 & \textbf{0.8} & 0.092 & 11.8 & 13.6 & \textbf{4.13} \\
+dropout & $p=0.1$ & \textbf{89.5} & 682 & \textbf{0.8} & 0.085 & 11.0 & 13.5 & 5.04\\
+dropout & $p=0.25$ & 87.2 & 597 & \textbf{0.8} & 0.074 & 10.2 & 12.6 & 5.85\\
+dropout & $p=0.5$ & 87.1 & 672 & \textbf{0.8} & 0.053 & 8.8 & 10.7 & 7.33\\
+dropout & $p=0.75$ & 85.0 & \textbf{348} & 1.1 & \textbf{0.027} & \textbf{5.1} & \textbf{6.9} & 8.16\\
+\bottomrule\end{tabular}

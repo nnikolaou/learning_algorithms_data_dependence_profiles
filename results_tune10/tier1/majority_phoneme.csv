@@ -1,0 +1,9 @@
+algo,n,rep,noise,acc,fit_time,failed,n_cfg,dataset
+Majority,16,0,0.0,0.707,0.00034926900025311625,False,,phoneme
+Majority,32,0,0.0,0.707,0.00020069699985469924,False,,phoneme
+Majority,64,0,0.0,0.707,0.00013861899969924707,False,,phoneme
+Majority,128,0,0.0,0.707,0.0001241489999301848,False,,phoneme
+Majority,256,0,0.0,0.707,0.00012256199988769367,False,,phoneme
+Majority,512,0,0.0,0.707,0.00014474799991148757,False,,phoneme
+Majority,1024,0,0.0,0.707,0.00011644200003502192,False,,phoneme
+Majority,2048,0,0.0,0.707,0.0001278569998248713,False,,phoneme

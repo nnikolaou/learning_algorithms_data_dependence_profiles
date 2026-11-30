@@ -1,0 +1,633 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,graphicx,xcolor,enumitem,caption}
+\renewcommand{\thesection}{S\arabic{section}}\renewcommand{\thetable}{S\arabic{table}}\renewcommand{\thefigure}{S\arabic{figure}}
+\usepackage[authoryear,round]{natbib}
+\usepackage[section]{placeins}
+\usepackage[colorlinks,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xr-hyper}
+\externaldocument[M-]{paper}
+\graphicspath{{../figures/}}
+\input{generated/macros.tex}
+\input{generated/macros_v2.tex}
+\input{generated/macros_v3.tex}
+\input{generated/macros_v4.tex}
+\input{generated/macros_v5.tex}
+\input{generated/macros_v6.tex}
+\input{generated/macros_v8.tex}
+\input{generated/macros_v9.tex}
+\input{generated/macros_v10.tex}
+\input{generated/macros_v11.tex}
+\input{generated/macros_v13.tex}
+\input{generated/macros_v14.tex}
+\input{generated/macros_reg.tex}
+\input{generated/macros_seeds.tex}
+\input{generated/macros_svm.tex}
+\input{generated/macros_cifar.tex}
+\newcommand{\Mref}[1]{Sect.~\ref{M-#1} of the main paper}
+\newcommand{\ours}{$^\dagger$}
+\setlist{itemsep=1pt,topsep=2pt}
+\captionsetup{font=small,labelfont=bf}
+\linespread{1.05}
+
+\title{Supplementary Material for\\ ``Data-dependency profiles of learning algorithms and two ways to forget your training set''}
+\author{Nikolaos Nikolaou\\\small Department of Physics \& Astronomy, University College London}
+\date{}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\section{Reading guide}\label{sec:guide}
+In this supplementary material we provide the full methods and all results behind the main paper. The main paper is self-contained; this document is meant for readers who want to check a particular number, re-run a particular analysis or see results that did not fit in the main text. Every number, table and figure here is generated from the result files in the code repository (\url{https://github.com/nnikolaou/learning_algorithms_data_dependence_profiles}), so each of them can be reproduced with a single command (Sect.~\ref{sec:repro}).
+
+The material is organised as follows.
+\begin{itemize}
+\item Sect.~\ref{sec:framework} lists the notions of sample dependency, their theoretical anchors and the proxies we estimate, and Sect.~\ref{sec:setup} gives the full experimental setup: datasets, learners, estimators and scenarios.
+\item Sect.~\ref{sec:results} reports all results of the main analysis, organised by research question: profiles, agreement between proxies, theory in practice, what predicts sample efficiency and robustness, bound tightness, tuning, compute and the multi-class replication.
+\item Sect.~\ref{sec:v89} contains the analyses behind the two-routes results of the main paper: the sample-size sweep, the noise-scale dial, effect-size profiles, tuning on eight datasets, robustness to the data split, the validation of the CMI estimators and the loss-based CMI estimator.
+\item Sect.~\ref{sec:regsupp} gives the methods and all results of the regression study, and Sect.~\ref{sec:procedure} the full results on the procedure around a learner (tuning, compute, imperfect data and drift), which the main paper only summarises.
+\item Sect.~\ref{sec:newmethods} gives the derivations and protocols behind the methods proposed in the paper---the predicted sample-size inflation, the numerical check of Proposition~3, the unlearning-cost axis and the neural dials---and Sect.~\ref{sec:conventions} the conventions used in the tables.
+\item Sect.~\ref{sec:limits} discusses limitations in more detail than the main paper, Sect.~\ref{sec:repro} explains how to reproduce everything, and the appendix contains additional figures and tables.
+\end{itemize}
+Throughout, a learner group named ``DP learners'' means all \RNDP{} differentially private learners, ``noise learners'' the \RNNoise{} learners that inject noise without a full privacy guarantee, and ``ordinary learners'' the remaining \RNOrd. As in the main paper, every proxy is oriented so that lower values mean less dependence on the training sample, and  marks methods proposed in the paper.
+
+\section{Framework: from notions to proxies}\label{sec:framework}
+In this section we recall the notions of sample dependency studied in the paper and list, for each, its theoretical anchor and the proxy we estimate. The main paper introduces the same notions informally (\Mref{sec:notions}); here we give the details needed to compute them.
+Table~\ref{tab:taxonomy} lists the families of notions, their theoretical anchors and the headline proxy we estimate. Every headline is oriented so that \emph{lower = less data-dependent}. Sample efficiency (family 0) is treated as an \emph{outcome} the other notions might explain: in theory, sample complexity is a consequence of stability or compression, not one of them. We still put it on the profile for comparison.
+
+\begin{table}[!htbp]\centering\small
+\caption{Families of low-sample-dependency notions and the headline empirical proxy ($n_0=\RNzero$ unless stated).}\label{tab:taxonomy}
+\begin{tabular}{@{}p{2.6cm}p{3.6cm}p{6.6cm}c@{}}\toprule
+Family (key) & Anchor & Headline proxy (lower = less dependent) & Tier\\\midrule
+0 Sample efficiency (SE) & learning curves \citep{viering2022shape,mohr2022lcdb} & N@90: smallest $n$ (log-interpolated) at which the monotone envelope of mean test accuracy reaches 90\% of the algorithm's own gain over the majority baseline & 1\\
+1 Stability (STAB) & \citep{bousquet2002stability,kutin2002almost,shalev2010learnability} & replace-one hypothesis stability: mean fraction of test predictions that flip when one training point is replaced (30 probes), internal seed fixed & 1\\
+2 Replicability (REP) & \citep{impagliazzo2022reproducibility,bun2023stability} & mean pairwise test disagreement of models trained on 10 independent samples with \emph{shared} internal randomness & 1\\
+5 Compression (COMP) & \citep{littlestone1986relating,moran2016sample,graepel2005pac} & $k^*/n_0$: size of a greedily grown subset $\mathcal C$ whose retrained model $A(\mathcal C)$ reproduces $\ge95\%$ of the full model's training predictions & 1\\
+8 Label-noise robustness (LBLN) & --- & effective sample loss under 20\% symmetric label noise: $1-n_{\text{clean}}/n$, where $n_{\text{clean}}$ gives the same clean accuracy as $n$ noisy examples & 1\\
+3 Information (CMI) & \citep{xu2017information,steinke2020cmi,harutyunyan2021fcmi} & per-example functional CMI on a supersample of $2n_0$ points, $K=\RSSDraws$ draws with fresh algorithm randomness & 2\\
+4 Privacy (MIA) & DP; \citep{carlini2022lira,jagielski2020auditing} & likelihood-ratio membership-inference advantage (AUC$-0.5$); audited $\hat\varepsilon_{\mathrm{lb}}$ reported too & 2\\
+6 Memorisation (MEM) & \citep{feldman2020does,feldman2020neural} & mean memorisation score $\Pr[\text{correct}_j\mid j\in S]-\Pr[\text{correct}_j\mid j\notin S]$ & 2\\
+7 Finite-sample robustness (FRAG) & \citep{broderick2020automatic} & mean test-accuracy loss when the top $f\in\{0.5,\dots,32\}\%$ most influential training points are dropped & 2\\\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Profiles.}
+For each dataset and scenario, algorithms are ranked on each headline (1 = least data-dependent, ties averaged). An algorithm's \emph{rank vector} is its mean rank per family across datasets. Its radar score on an axis is $(M-\bar r)/(M-1)\in[0,1]$, with $M=\RNAlgos$, so the outer ring is least data-dependent. Ranks remove scale differences between proxies and datasets; the price is that profiles are relative to the set of algorithms compared. We report an unweighted ``overall'' mean rank with a 95\% bootstrap interval over datasets, but the profile, not the scalar, is the object of interest.
+
+\section{Experimental setup}\label{sec:setup}
+In the last section, we defined the proxies. We will now describe the data, learners, estimators and scenarios with which we compute them.
+\paragraph{Data.} Seventeen binary PMLB tasks \citep{olson2017pmlb} (including adult, kr\_vs\_kp, coil2000, clean2, hypothyroid, dis, tokyo1, mushroom, Hill\_Valley\_without\_noise and MNIST recoded as odd vs.\ even digits; PMLB codes categorical features as ordinals, which we use as numbers), three stream benchmarks from the scikit-multiflow repository (elec, the Australian electricity-price data, and airlines, flight delays; covtype, forest cover type binarised as lodgepole pine vs.\ rest, whose stream order is spatial rather than strictly temporal), the WDBC breast-cancer data and a synthetic long-tailed task (300 Gaussian sub-populations with Zipf(1.3) frequencies and random labels, in the spirit of \citet{feldman2020does}); Table~\ref{tab:datasets}. For the profiles, the stream datasets are treated like the others (random split). Each dataset has a fixed stratified test set (1000 points or 30\%); the rest is a training pool (capped at 6000). Training samples are stratified prefixes of random permutations, which guarantees both classes at $n=16$.
+
+\begin{table}[!htbp]\centering\small\caption{Datasets. $n_{\max}$: largest learning-curve size. The tuned scenario uses spambase, phoneme, twonorm, churn and longtail.}\label{tab:datasets}
+\input{generated/tab_datasets.tex}\end{table}
+
+\paragraph{Algorithms.} Gaussian Naive Bayes (NB); LDA with Ledoit--Wolf shrinkage; L2 logistic regression (LR, $C=1$); $k$NN ($k=5$); Hart's condensed 1-NN (C-1NN) \citep{hart1968condensed}, whose prototype set is a native compression set; RBF-SVM ($C=1$); CART; random forest (RF) and extra trees (ET), 100 trees; gradient-boosted trees (GBT; Friedman GBT, 100 depth-3 trees); AdaBoost with 100 decision stumps \citep{schapire2012boosting}; an MLP (64--64, $\alpha=10^{-3}$); $\varepsilon$-DP logistic regression by output perturbation \citep{chaudhuri2011dperm} at $\varepsilon\in\{1,8\}$ (regularisation $\lambda=0.01$, rows clipped to unit norm after a public standardiser fitted once on the whole pool); and a one-hidden-layer tanh MLP (32 units) trained by DP-SGD \citep{abadi2016dpsgd} at $(\varepsilon,10^{-5})$ with $\varepsilon\in\{1,8\}$ (DP-MLP), plus its noise-free twin (SGD-MLP; same clipping, sampling and schedule). DP-SGD uses Poisson sampling ($q=32/n$), per-example clipping to norm 1, 30 epochs and learning rate 0.5; the noise multiplier is calibrated with the Rényi-DP bound for the sampled Gaussian mechanism \citep{mironov2019sgm}, which reproduces the TF-Privacy reference value ($\varepsilon\approx3.0$ for $q=256/60000$, $\sigma=1.1$, 60 epochs). Scale-sensitive learners standardise on the training sample.
+
+\paragraph{Scenarios.}
+\emph{Default}: library defaults, all \RNDatasets{} datasets.
+\emph{Tuned} (five datasets): each training run of a learner selects one of four configurations (default first; regularisation strength, neighbourhood size, leaf size, depth, learning rate or number of rounds) by stratified 3-fold cross-validation \emph{on the training sample itself}, then refits. Validation data is therefore counted against $n$, and tuning is part of the algorithm whose dependency we measure. DP-LR is not tuned, because tuning would consume privacy budget, and C-1NN has no hyperparameter. Both are re-run under the tuned settings so that every scenario uses identical estimator settings (learning curves with 3 replicates, $K=\RTunedDraws$ supersample draws).
+\emph{Matched compute} (RQ5): for a CPU budget $b$ per training run (tuning included), each learner gets the largest $n$ it can train within $b$, and we rank the resulting accuracies.
+\emph{Data conditions} (RQ3): besides 20\% symmetric label noise, the training sample is drawn with a 10\% minority class (\emph{imbalance}); $\max(10,d)$ Gaussian noise features are appended (\emph{irrelevant features}); 20\% of entries are missing completely at random in training and test data and mean-imputed (\emph{missing values}); or training points are drawn with probability $\propto\sigma(-2z)$, where $z$ is the standardised first principal component (\emph{selection bias}, a covariate shift between training and the i.i.d.\ test set). For each condition we compute the effective sample loss $1-n_{\text{clean}}/n$ at $n\in\{128,n_{\text{eval}}\}$ (3 replicates), with $n_{\text{clean}}$ read off the clean learning curve, and average the two sizes.
+\emph{Temporal drift} (elec and airlines; the full drift study is in Sect.~\ref{sec:procedure}): the first 60\% of the stream is the past window and the last 20\% the future window. Learners are trained on $n\in\{128,1024\}$ points sampled at random from the past (3 replicates) or on the $n$ most recent past points and evaluated on a held-out i.i.d.\ past test set and on the future window; the drift loss is the accuracy difference. For all conditions we also rank learners by raw accuracy loss, which does not depend on the slope of the clean learning curve.
+\emph{Budgeted random search} (five tuned datasets): each training run of a learner evaluates the default configuration and then random configurations from continuous search spaces (log-uniform regularisation, depth, leaf size, learning rate, rounds, width, \ldots) by 3-fold CV, and stops starting new configurations once $b\in\{0.3,3\}$ CPU-seconds have been spent. Compute is matched, the number of configurations is not. We record learning curves at $n\in\{128,1024\}$ (clean data, 3 replicates).
+\emph{Data dependency of tuned learners} (spambase and churn, $n_0=\RNzero$): replace-one stability, replicability and seed-only disagreement are measured for each tunable learner in four variants: default, grid (4 configurations), random search with exactly 8 configurations (count-based, deterministic given the seed) and random search with a 0.3\,s budget (time-based). We also refit each variant 5 times on the same sample with the same seed (``rerun disagreement''), which is zero for any learner whose output is a function of (data, seed) alone.
+\emph{Streaming comparison} (elec, airlines, covtype): warm-up on the last 1024 points of the past window, then a contiguous segment of 5000 future points. Batch learners are either frozen or retrained every 500 points on the last 1024 labelled points; Hoeffding tree (HT), Hoeffding adaptive tree (HAT) and an adaptive random forest (ARF, 10 trees) from River \citep{montiel2021river} learn the warm-up online and then predict-then-learn each point. We report prequential accuracy.
+\emph{Multi-class replication}: the learners that support multi-class labels are profiled on four PMLB multi-class tasks (satimage, optdigits, waveform\_40, segmentation; 3--10 classes) with the same estimators. f-CMI then uses the $K_c^2$ joint predictions of each pair, and label noise flips to a uniformly random other class. The DP-SGD MLP and its twin have a softmax output (same clipping, sampling, noise and accounting), so the multi-class replication covers \RMCNLearners{} non-private learners and an anchor test adds DP-MLP and one-vs-rest DP-LR at $\varepsilon\in\{1,8\}$. Because $K_c^2$ joint outcomes per pair make the plug-in MI strongly biased for near-random predictors, multi-class f-CMI subtracts the mean plug-in MI under 20 permutations of the selection bits.
+\emph{Learning-curve shape}: we fit $\mathrm{err}(n)=a\,n^{-\alpha}+c$ to each mean clean learning curve by bounded least squares ($\alpha\in[0,2]$).
+
+\paragraph{Estimators.}
+\emph{Learning curves}: $n\in\{16,32,\dots,2048\}$ (capped by the pool), 5 nested replicates (3 when tuned), clean and with 20\% symmetric label noise. N@90 uses the clean curve; the secondary N@90$^\ast$ uses 90\% of the \emph{best} algorithm's gain (censored at $2n_{\max}$).
+\emph{Stability}: two base samples, 15 replace-one probes each, fixed internal seed.
+\emph{Replicability}: 10 independent samples trained with a shared seed (headline), with independent seeds (``churn''), and one sample with 10 seeds (``seed-only'' disagreement).
+\emph{Compression}: start from 8 stratified points; each round adds $\max(2,0.05n_0)$ points on which $A(\mathcal C)$ and $A(S)$ disagree. The stopping rule uses training data only, so $(\mathcal C,A(\mathcal C))$ is a valid compression scheme and the agnostic bound $L_{\mathcal D}(h_{\mathcal C})\le\widehat{\mathrm{err}}_{S\setminus\mathcal C}(h_{\mathcal C})+\sqrt{(k\ln(en/k)+\ln(n/\delta))/(2(n-k))}$ applies ($\delta=0.05$).
+\emph{Supersample}: $2n_0$ points in $n_0$ pairs. For each of $K=\RSSDraws$ draws $U\in\{0,1\}^{n_0}$ we train on one point per pair with \emph{fresh} internal randomness, recording predictions and true-label confidences on all $2n_0$ points and the test set. f-CMI is $\sum_i I(f(\tilde Z_{i,0}),f(\tilde Z_{i,1});U_i)$, estimated by plug-in with Miller--Madow correction; the bound is $\frac1{n}\sum_i\sqrt{2I_i}$ for the 0--1 loss \citep{harutyunyan2021fcmi}. Memorisation and per-point test influence are in/out differences across draws.
+\emph{Membership inference}: the headline attack is a likelihood-ratio test in the style of LiRA \citep{carlini2022lira}. For point $j$ and draw $k$, Gaussians are fitted to the logit confidence of $j$ over the \emph{other} draws in which $j$ was in or out, so no extra shadow training is needed; a global confidence-threshold attack is kept as a baseline. $\hat\varepsilon_{\mathrm{lb}}=\log(\mathrm{TPR}_{lo}/\mathrm{FPR}_{hi})$ uses a threshold chosen on half of the draws and Clopper--Pearson 95\% bounds on the other half \citep{jagielski2020auditing}.
+\emph{Drop-robustness}: remove the top-$f$ influential members of one training set and retrain; random removal is the control.
+\emph{Scaling}: the supersample is repeated at $n\in\{\RNMinScaling,100,\RNMaxScaling\}$ with $K=64$ on five datasets, for all \RNAlgos{} learners.
+\emph{Reliability}: on four datasets, three further independent supersamples ($K=64$) are drawn for all learners; we report Kendall's $\tau$ between the algorithm rankings obtained from different supersamples and the share of variance between algorithms (ICC).
+\emph{Margin bounds}: for LR, LDA, DP-LR and AdaBoost, the Rademacher margin bound $\widehat{\mathrm{err}}_\rho+\frac{4}{\rho}\mathfrak R_n+\sqrt{\log\log_2(2/\rho)/n}+\sqrt{\log(2/\delta)/(2n)}$, minimised over $\rho$, for normalised scores. $\mathfrak R_n\le1/\sqrt n$ for unit-norm linear scores; for the convex hull of stumps, $\mathfrak R_n\le\sqrt{2\ln(2d(n+1))/n}$ by Massart's lemma.
+
+\paragraph{Compute.} Everything runs with two worker processes on a 2-core cloud CPU. Default tier 1 takes $\approx$11 min, default tier 2 $\approx$11 min, scaling $\approx$8 min, the tuned scenario $\approx$95 min (tuning multiplies the per-fit cost by a median \RTuneCostRatio$\times$), the data conditions and reliability supersamples $\approx$40 min, the stream datasets and drift $\approx$30 min, and random search and the multi-class replication $\approx$50 min (mostly multi-class GBT). The remaining analyses (dials, sample-size sweep, unlearning cost, regression, robustness to the data split) take a few further hours; Sect.~\ref{sec:repro} lists the commands.
+
+\section{Results}\label{sec:results}
+This section collects all results of the main analysis (library defaults, $n_0=\RNzero$) together with the tuning, compute and multi-class scenarios. Its subsections follow the research questions RQ1--RQ5 of the study; the main paper reports the key numbers from each (\Mref{sec:results}).
+
+\subsection{Data-dependency profiles (default scenario)}\label{sec:profiles}
+Figure~\ref{fig:radar} shows the profiles and Table~\ref{tab:ranks} the rank vectors. Excluding the DP anchors, \RBestNonPrivate{} is the least data-dependent learner overall, followed by \RSecondNonPrivate; \RWorstOverall{} is the most data-dependent, then CART. Five patterns stand out.
+\emph{Generative models} (NB, LDA) sit in the outer ring on the information-type axes (CMI ranks \RVNBCMI{} and \RVLDACMI, MEM \RVNBMEM{} and \RVLDAMEM) and reach their own plateau quickly (SE ranks \RVNBSE{} and \RVLDASE{} vs.\ LR \RVLRSE), in line with the generative/discriminative contrast of \citet{ng2001discriminative}. They plateau lower (accuracy ranks \RVLDAACC--\RVNBACC).
+\emph{SVM} is the compromise: fourth-most accurate (rank \RVSVMACC) yet second-most replace-one stable (\RVSVMSTAB) and the most compressible learner (COMP \RVSVMCOMP); it leaks membership readily (MIA \RVSVMMIA).
+\emph{RF, ET, GBT and the MLP} are accurate (accuracy ranks \RVETACC--\RVMLPACC) but carry a lot of information about their sample: high f-CMI, memorisation and membership leakage (ET's LiRA attack reaches a median \RETLiraTPR\% TPR at 1\% FPR). RF lowers CART's dependency on stability (STAB \RVRFSTAB{} vs.\ \RVCARTSTAB), replicability (\RVRFREP{} vs.\ \RVCARTREP), f-CMI and memorisation, consistent with the stability benefit of bagging \citep{breiman1996bagging,elisseeff2005randomized}, but leaks more membership information (MIA \RVRFMIA{} vs.\ \RVCARTMIA) because its averaged confidences stay much higher on training points. AdaBoost (\RVAdaBoostSTAB), CART (\RVCARTSTAB) and GBT (\RVGBTSTAB) are the least replace-one-stable learners.
+\emph{A compression scheme is not stability.} C-1NN keeps a median \RCNNnative\% of its training points as prototypes, yet it is the least replicable learner (REP \RVConeNNREP) and the most memorising (MEM \RVConeNNMEM): its prototype set depends on the visiting order and on every misclassified point.
+\emph{Neural learners differ more by training procedure than by family.} The small clipped-SGD MLP (SGD-MLP) is far less data-dependent than the scikit-learn MLP (overall \RVSGDMLPoverall{} vs.\ \RVMLPoverall) at a moderate accuracy cost (median plateau \RSGDMLPAcc\% vs.\ \RMLPAcc\%); adding DP noise moves it further out on the privacy and information axes (§\ref{sec:rq2}).
+Finally, the $\varepsilon=1$ anchors are the two \emph{least} sample-efficient learners (SE ranks \RVDPLRoneSE{} and \RVDPMLPoneSE), and the $\varepsilon=8$ anchors are also below the median (\RVDPMLPeightSE, \RVDPLReightSE), because the noise needed for privacy shrinks only as $1/n$.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{fig_radar.pdf}
+\caption{Data-dependency profiles (default scenario, \RNDatasets{} datasets, \RNAlgos{} learners). Radar score $=(M-\bar r)/(M-1)$; outer = less data-dependent than the other algorithms. Grey: median algorithm.}\label{fig:radar}
+\end{figure}
+
+\begin{table}[!htbp]\centering\small
+\caption{Rank vectors (default scenario): mean within-dataset rank (1 = least data-dependent; Acc.: 1 = most accurate plateau). Bold: best per column. CI: 95\% bootstrap interval of the overall rank over datasets.}\label{tab:ranks}
+\resizebox{\textwidth}{!}{\input{generated/tab_rank_vectors.tex}}
+\end{table}
+
+\FloatBarrier
+\subsection{RQ1: the proxies measure at least two different things}\label{sec:rq1}
+Figure~\ref{fig:rq1} shows Spearman correlations between within-dataset ranks over the \RNCellsAll{} (dataset, algorithm) cells. Stability, replicability, f-CMI and memorisation are strongly positively correlated (pairwise $\rho$ \RClusterFourMin--\RClusterFourMax; STAB--REP $\rho=\RRhoStabRep$, STAB--CMI \RRhoSTABCMI, CMI--MEM \RRhoCMIMEM). CMI and MEM are nearly identical partly by construction: both come from the same supersample predictions and both measure how much a point's own prediction depends on its membership. Membership leakage is tied to the information-type proxies (CMI--MIA \RRhoCMIMIA) but only weakly to replicability (\RRhoRepMIA). Label-noise robustness joins the cluster moderately ($\rho(\text{LBLN},\text{MEM})=\RRhoLBLNMEM$): learners that memorise also fit flipped labels. In contrast, compression size is only weakly related to stability ($\rho=\RRhoCOMPSTAB$) and unrelated to CMI (\RRhoCOMPCMI), and drop-robustness is unrelated to everything ($|\rho|\le\RFragMaxAbs$). The proxy correlation matrix has first two eigenvalues \REigOne{} and \REigTwo{} (\REigVarTwo\% of variance), so a single ``data-dependency'' score would hide real differences.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.55\textwidth]{fig_rq1_corr.pdf}
+\caption{RQ1: Spearman correlation of within-dataset ranks between proxies (default scenario; SE (vs best) = N@90$^\ast$).}\label{fig:rq1}
+\end{figure}
+
+\FloatBarrier
+\subsection{RQ2: theory in practice}\label{sec:rq2}
+\emph{Privacy audit, and why the randomness must be fresh.} With fresh algorithm randomness in every supersample draw, the LiRA audit respects the guarantees: the largest $\hat\varepsilon_{\mathrm{lb}}$ is \REpsLbDPone{} for $\varepsilon=1$ and \REpsLbDPeight{} for $\varepsilon=8$ (Fig.~\ref{fig:rq2}, centre), while non-private ET reaches \REpsLbMaxNonDP. In a control run with a \emph{fixed} internal seed, the same audit found $\hat\varepsilon_{\mathrm{lb}}=1.96$ for the nominal $\varepsilon=1$ learner. This is not a bug in the mechanism. Re-using the noise draw turns output perturbation into a deterministic, non-private algorithm, and the likelihood-ratio attack, which learns each point's in/out distribution from the other draws, exploits it. Membership, information and memorisation measures of randomised learners must therefore use fresh randomness, as their definitions require. The setting is kept as a configuration flag for reproducibility.
+LiRA dominates the threshold attack (higher AUC in \RLiraBeatsThr\% of cells, median $+\RLiraOverThrAUC$), but the two rank learners almost identically ($\rho=\RRhoLiraThr$).
+The ordering $\varepsilon=1$ before $\varepsilon=8$ is preserved on STAB, REP, CMI, MIA and MEM for both DP-LR and DP-MLP, as DP $\Rightarrow$ stability and bounded CMI predict.
+\emph{Private neural learners} (Table~\ref{tab:private}, Fig.~\ref{fig:privneural}). The audit of DP-SGD also respects the guarantee (max $\hat\varepsilon_{\mathrm{lb}}$ \RDPMLPoneEps{} at $\varepsilon=1$, \RDPMLPeightEps{} at $\varepsilon=8$), whereas the same network without noise is audited at \RSGDMLPEps{} and the scikit-learn MLP at \RMLPEps. At $\varepsilon=8$ privacy costs little plateau accuracy (median \RDPMLPeightAcc\% vs.\ \RSGDMLPAcc\% for the twin) and cuts the LiRA AUC from \RSGDMLPAuc{} to \RDPMLPeightAuc, but it costs sample efficiency (SE rank \RDPMLPeightSE{} vs.\ \RSGDMLPSE). Clipping and short training alone already make the twin much less leaky than the unconstrained MLP (AUC \RSGDMLPAuc{} vs.\ \RMLPAuc).
+\emph{Replicability needs shared randomness.} With a shared seed DP-LR($\varepsilon{=}1$) is the most replicable learner (median disagreement \RRepDisDPone). Retrained with different seeds on the \emph{same} sample, its predictions disagree on \RSeedDisDPone{} of test points: its stability comes from the shared noise draw, mirroring the role of shared randomness in the definition of replicability \citep{impagliazzo2022reproducibility}.
+\emph{Replicability and privacy} are only weakly related across cells ($\rho=\RRhoRepMIA$; Fig.~\ref{fig:rq2}, right). The theoretical equivalence \citep{bun2023stability} concerns the existence of algorithms, not a correspondence between degrees of the two properties for a given learner.
+\emph{Compression and CMI.} Compression size bounds CMI ($\mathrm{CMI}\lesssim k\ln(2n)$, \citep{steinke2020cmi}). Our f-CMI estimates sit below $k^*\ln(2n_0)$ in \RFracCMIleqComp\% of cells, but the relation is very loose and the two are essentially uncorrelated ($\rho=\RRhoCompCMI$). Note that $k^*$ is the compression size of $A(\mathcal C)$, a hypothesis that agrees with $A(S)$ on 95\% of training points, not of $A$ itself.
+\emph{Memorisation on the long tail.} On the long-tailed task, plateau accuracy and memorisation are positively rank-correlated across learners ($\rho=\RLTRhoAccMem$, $p=\RLTPAccMem$), as \citet{feldman2020does} predicts: the learners that do well there do so by memorising rare sub-populations. Across all datasets, the within-dataset correlation for non-private learners is much weaker (median $\rho=\RMedRhoAccMemNonDP$).
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_rq2_theory.pdf}
+\caption{RQ2 (default scenario). Left: compression size vs.\ f-CMI. Centre: LiRA privacy audit; dotted lines mark the DP anchors' nominal $\varepsilon$. Right: replicability vs.\ membership-inference advantage. One point per (dataset, algorithm).}\label{fig:rq2}
+\end{figure}
+
+\FloatBarrier
+\begin{table}[!htbp]\centering\small
+\caption{Private and non-private neural and linear learners (medians over datasets; max $\hat\varepsilon_{\mathrm{lb}}$ over datasets).}\label{tab:private}
+\input{generated/tab_private.tex}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.45\textwidth]{fig_private_neural.pdf}
+\caption{Profiles of the neural learners (ranks over all \RNAlgos{} learners).}\label{fig:privneural}
+\end{figure}
+
+\FloatBarrier
+\subsection{RQ3: what predicts sample efficiency and robustness?}\label{sec:rq3}
+\paragraph{Sample efficiency.} Over all \RNAlgos{} learners, sample efficiency measured against each algorithm's own plateau (N@90) is essentially uncorrelated with stability and f-CMI (SE--STAB $\rho=\RAncallSESTAB$, SE--CMI \RAncallSECMI; bootstrap intervals contain zero, Table~\ref{tab:bootstrap}), and the one dependency proxy that tracks it is compression size ($\rho=\RRhoSECOMP$; \RRhoSEbCOMP{} for N@90$^\ast$). Learners whose hypothesis is pinned down by fewer examples also reach their plateau with fewer examples, as compression-based sample-complexity bounds suggest.
+\emph{This null result is driven by the DP anchors} (Table~\ref{tab:anchor}). The privacy noise makes them among the most stable, least memorising learners and also among the least sample-efficient, which cancels an otherwise positive relation. Among the \RNOrd{} ordinary learners, learners that reach their plateau quickly are also more replicable (SE--REP $\rho=\RAncnonDPSEREP$, CI [\RAncnonDPSEREPLo, \RAncnonDPSEREPHi]), memorise less (SE--MEM \RAncnonDPSEMEM) and carry less information (SE--CMI \RAncnonDPSECMI, CI [\RAncnonDPSECMILo, \RAncnonDPSECMIHi]). Replace-one stability is only marginally related (\RAncnonDPSESTAB). The multi-class replication without any DP learner shows the same positive pattern (§\ref{sec:mc}). The honest summary is therefore: for ordinary learners, low capacity buys both low data dependency and a fast-saturating learning curve; privacy noise is a second, different route to low dependency, which slows learning.
+Measured against the best algorithm's plateau (N@90$^\ast$), sample efficiency is dominated by accuracy ($\rho=\RRhoSEbAcc$), unrelated to f-CMI among non-private learners (\RAncnonDPSEbCMI), and negatively related to membership privacy ($\rho=\RRhoSEbMIA$; \RAncnonDPSEbMIA{} without the anchors): the learners that become competitive with the fewest examples tend to be the high-capacity ones that leak the most.
+The power-law fits (Fig.~\ref{fig:powerlaw}, Table~\ref{tab:powerlaw}) are tight (median RMSE \RAlphaRMSEMed{} points; \RAlphaNonMono\% of curves have a non-monotone step and \RAlphaBoundary\% of exponents sit at a bound, in line with the ill-behaved curves reported by \citet{mohr2022lcdb}). The decay exponent $\alpha$ is highest for NB (\RAlphaNB) and LDA (\RAlphaLDA) and lowest for the $\varepsilon=1$ DP learners (\RAlphaMinAlgo: \RAlphaMin). Its rank agrees with N@90 ($\rho=\RAlphaRhoSE$). Over all learners it is unrelated to the stability-like proxies ($|\rho|\le0.08$); among non-private learners it is modestly related to replicability (\RAncAlphaREP) and memorisation (\RAncAlphaMEM).
+
+\begin{table}[!htbp]\centering\small
+\caption{Sensitivity of headline correlations to the DP learners (within-dataset rank correlations, 95\% dataset-bootstrap intervals).}\label{tab:anchor}
+\input{generated/tab_anchor.tex}
+\end{table}
+
+\paragraph{Robustness to data conditions.} Figure~\ref{fig:conditions} and Table~\ref{tab:condranks} give each learner's robustness profile over five conditions (median accuracy losses: label noise \RCondDroplabelnoise, imbalance \RCondDropimbalance, irrelevant features \RCondDropirrelevant, missing values \RCondDropmissing, selection bias \RCondDropselection{} points; Table~\ref{tab:conddrops}). Robustness is itself multi-dimensional: the five condition rankings agree only weakly (median pairwise $\rho=\RCondRhoMed$, from \RCondRhoMin{} for \RCondRhoMinPair{} to \RCondRhoMax{} for \RCondRhoMaxPair). The DP anchors are the most robust by this measure, partly mechanically: their learning curves are flat, so an accuracy loss translates into few ``lost'' examples. Among non-private learners \RCondBestNonPriv{} is the most robust overall and the most robust to irrelevant features; \RCondWorst{} is the least robust. The mean condition-robustness rank is moderately related to the information-type proxies (f-CMI $\rho=\RCompRhoCMI$, memorisation \RCompRhoMEM, membership leakage \RCompRhoMIA) but hardly to replace-one stability (\RCompRhoSTAB). It is negatively related to sample efficiency (\RCompRhoSE), but this is an artefact of the effective-sample-loss scale: ranking by raw accuracy loss instead, the link disappears ($\rho=\RDropCompRhoSE$) while the link to f-CMI and memorisation becomes slightly stronger (\RDropCompRhoCMI{} and \RDropCompRhoMEM). The two scales agree moderately per condition (Kendall $\tau$ \RTauESLDropMin--\RTauESLDropMax{} between rank vectors), and on the accuracy-loss scale \RDropBest{} is the most robust learner overall (Fig.~\ref{fig:robustdrop}). Per condition, memorisation predicts label-noise robustness best ($\rho=\RCondRhoMEMlabelnoise$) and says little about irrelevant features (\RCondRhoMEMirrelevant) or selection bias (\RCondRhoMEMselection).
+
+\paragraph{Real drift.} On the three stream-ordered datasets, models trained on random past samples lose a median \RDriftMed{} accuracy points on future data (elec \RDriftMedelec, airlines \RDriftMedairlines, covtype \RDriftMedcovtype; Table~\ref{tab:drift}). The loss is smallest for \RDriftBest{} (\RDriftBestDrop{} at $n=1024$) and largest for \RDriftWorst{} (\RDriftWorstDrop). It grows with the amount of past data for \RDriftGrowsWithN\% of learners: more data from the old regime helps on the old regime more than on the new one. More accurate learners lose more ($\rho=\RDriftRhoACC$ between drift-loss rank and accuracy rank, over \RDriftNcells{} cells). Drift robustness is moderately related to label-noise robustness (\RDriftRholabelnoise), replace-one stability (\RDriftRhoSTAB) and synthetic selection-bias robustness (\RDriftRhoselection).
+\emph{Is recency the cure?} Training on the $n$ most recent past points instead of a random past sample changes future accuracy by a median \RRecentairlines{} points on airlines (\RRecentHelpsairlines\% of learner--size combinations helped), but \RRecentelec{} on elec and \RRecentcovtype{} on covtype (\RRecentHelpselec\% and \RRecentHelpscovtype\% helped; Table~\ref{tab:recent}). On elec (48 records per day), the most recent window spans only about 3--21 days, presumably far less representative than a random sample from roughly 1.5 years of past data. On covtype, stream order is spatial. ``Use the most recent data'' is thus not a general remedy: the useful notion of recency depends on the drift's time scale. With three datasets these results are indicative only.
+\emph{Retraining and streaming learners.} When labels keep arriving, periodic retraining on the last 1024 labelled points beats a frozen model by a median \RRetrainGainMed{} prequential-accuracy points (elec \RRetrainGainelec, airlines \RRetrainGainairlines, covtype \RRetrainGaincovtype; \RRetrainHelps\% of learner--dataset cases helped; Table~\ref{tab:stream}, Fig.~\ref{fig:stream}). The adaptive random forest updated after every point is the best learner on elec (\RStreamARFAccelec\% vs.\ \RStreamBestRetrainAccelec\% for the best retrained batch learner). It is on par on airlines (\RStreamARFvsRetrainairlines{} points) and clearly worse on covtype (\RStreamARFvsRetraincovtype{} points behind retrained \RStreamBestRetraincovtype). How much a learner gains from retraining is unrelated to its data-dependency profile ($|\rho|\le0.07$ for stability, memorisation, f-CMI and sample efficiency; accuracy \RRetrainRhoACC). Under drift, \emph{whether and how often} a model is refreshed matters far more than which low-dependency properties it has.
+
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Prequential accuracy on a 5000-point future segment: batch learners frozen after warm-up or retrained every 500 points, and River streaming learners (test-then-train).}\label{tab:stream}
+\input{generated/tab_stream.tex}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_stream.pdf}
+\caption{Accuracy per 500-point chunk of the future segment for the best retrained batch learner (frozen vs.\ retrained), ARF and HT.}\label{fig:stream}
+\end{figure}
+
+\begin{table}[!htbp]\centering\small
+\caption{Recent-window vs.\ random-past training: median change in future accuracy and share of learners helped.}\label{tab:recent}
+\input{generated/tab_recent.tex}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.7\textwidth]{fig_robust_drop.pdf}
+\caption{Robustness on the accuracy-loss scale (mean within-dataset rank of accuracy loss, 1 = most robust), including drift on three stream-ordered datasets.}\label{fig:robustdrop}
+\end{figure}
+
+\begin{table}[!htbp]\centering\small
+\caption{Drift: median accuracy loss (points) from the i.i.d.\ past test set to the future window, and median accuracies at $n=1024$ (elec, airlines, covtype; random past samples).}\label{tab:drift}
+\input{generated/tab_drift.tex}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_powerlaw.pdf}
+\caption{Power-law learning curves. Left: fitted exponent $\alpha$ per learner and dataset. Right: Spearman correlation between the rank of $\alpha$ and other within-dataset ranks.}\label{fig:powerlaw}
+\end{figure}
+
+\begin{table}[!htbp]\centering\small
+\caption{Headline correlations with 95\% dataset-bootstrap intervals (1000 resamples of the \RNDatasets{} datasets) and the share of resamples with the same sign.}\label{tab:bootstrap}
+\input{generated/tab_bootstrap.tex}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.85\textwidth]{fig_conditions.pdf}
+\caption{RQ3: robustness to data conditions. Top: mean rank of effective sample loss (1 = most robust). Bottom: Spearman correlation of within-dataset ranks between conditions, and between conditions and the dependency axes.}\label{fig:conditions}
+\end{figure}
+
+\begin{table}[!htbp]\centering\small
+\caption{Robustness rank vectors over data conditions (mean within-dataset rank of effective sample loss; 1 = most robust; bold = best).}\label{tab:condranks}
+\input{generated/tab_condition_ranks.tex}
+\end{table}
+
+\FloatBarrier
+\subsection{RQ4: bound tightness and its dependence on $n$}\label{sec:rq4}
+At $n_0=\RNzero$ the f-CMI bound is non-vacuous ($<0.5$) in \RFracCMINonvacuous\% of cells, is a median \RMedTightness$\times$ the observed train--test gap, and orders the algorithms almost exactly like the gap (Spearman $\rho=\ROrderRhoBound$ across algorithm means; Table~\ref{tab:bounds}).
+Figure~\ref{fig:scaling} shows how the information grows with $n$. Total f-CMI grows sub-linearly (median log--log slope \RSlopeMed). For NB, LDA and LR it is flat or decreasing (slopes between \RSlopeMin{} and $-0.05$), as expected for low-dimensional parametric models, so their per-example f-CMI decays like $1/n$. kNN, C-1NN, CART, RF, ET, GBT and the scikit-learn MLP have slopes of 0.61--0.93; SVM, AdaBoost, SGD-MLP and the $\varepsilon=8$ DP learners 0.25--0.43; and the $\varepsilon=1$ DP learners are steepest (up to \RSlopeMax{} for \RSlopeMaxAlgo), because their privacy noise shrinks as $n$ grows. The fraction of non-vacuous f-CMI bounds rises from \RFracCMINonvacNmin\% at $n=\RNMinScaling$ to \RFracCMINonvacNmax\% at $n=\RNMaxScaling$, while the bound-to-gap ratio stays almost constant (median \RTightNmin{} and \RTightNmax). The f-CMI bound therefore tracks the true gap consistently across a decade of sample sizes.
+The other two families are vacuous. The compression bound is non-vacuous in only \RFracCompNonvacuousAll\% of cells (median \RCompBoundMedian), because median $k^*$ is $0.24$--$0.5\,n_0$ for the non-private learners (and between $0.09\,n_0$ and $n_0$ for the DP learners, whose noisy predictions are either trivially or never reproduced), which makes the $k\ln(en/k)$ term dominate. The margin bounds exceed 1 at $n_0$ (minimum \RMarginNzeroMin) and remain above the trivial 0.5 even at $n_{\max}$ (best \RMarginNmaxMin, \RMarginNmaxMinAlgo). For AdaBoost this confirms that the classical margin bound is loose at these sample sizes, while its f-CMI bound is informative.
+
+\paragraph{Reliability of supersample-based estimates.} Repeating the supersample experiment on \RRelNDS{} datasets with \RRelNSS{} independent supersamples per dataset gives very stable algorithm rankings (Table~\ref{tab:reliability}): the median Kendall $\tau$ between supersamples is \RRelfCMITau{} for f-CMI, \RRelLiRAadvTau{} for LiRA advantage and \RRelMemorisationTau{} for memorisation (minimum \RRelMemorisationTauMin), and differences between algorithms account for $\ge$\RRelGengapICC{} of the variance (ICC). The f-CMI bound is non-vacuous in \RRelBoundNonvac\% of these runs and at least as large as the observed gap in \RRelBoundCovers\%. The remaining cases are expected, because the bound holds in expectation over supersamples and single-supersample estimates are noisy. The tier-2 axes of the profiles are therefore not artefacts of one particular supersample.
+
+\begin{table}[!htbp]\centering\small
+\caption{Reliability of tier-2 rankings across independent supersamples (\RRelNDS{} datasets, \RRelNSS{} supersamples each).}\label{tab:reliability}
+\input{generated/tab_reliability.tex}
+\end{table}
+
+\begin{table}[!htbp]\centering\small
+\caption{Bound families (medians over datasets). gap: train $-$ test accuracy on the supersample; f-CMI bd.\ bounds the gap; compression and margin bounds bound the test error (values $\ge0.5$ are vacuous for binary classification; margin bounds are shown before clipping at 1).}\label{tab:bounds}
+\resizebox{\textwidth}{!}{\input{generated/tab_bounds.tex}}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_rq4_scaling.pdf}
+\caption{RQ4: f-CMI as a function of $n$ (medians over five datasets; $n=200$ from the main run with $K=128$, other sizes $K=64$). Left: total f-CMI. Centre: f-CMI bound on the generalisation gap. Right: bound / observed gap.}\label{fig:scaling}
+\end{figure}
+
+\FloatBarrier
+\subsection{RQ5a: are profiles robust to tuning?}\label{sec:tuning}
+Figure~\ref{fig:tuned} overlays default and tuned profiles on the five tuned datasets (all \RNAlgos{} learners; both scenarios are ranked over this set), and Fig.~\ref{fig:delta} shows the rank changes. Profiles are largely preserved: Kendall's $\tau$ between the default and tuned rank vectors is \RTauoverall{} overall. Per axis, it ranges from \RTauMin{} (\RTauMinAxis) to \RTauMax{} (\RTauMaxAxis), with REP \RTauREP, CMI \RTauCMI, MIA \RTauMIA{} and MEM \RTauMEM. Excluding the DP anchors, \RBestTunedNonPrivate{} remains the least data-dependent learner (then \RSecondTunedNonPrivate), and CART, the largest mover (overall rank \RBiggestMove), becomes relatively less data-dependent, presumably because CV can pick larger leaves or a depth limit (the selected configurations were not recorded).
+Tuning has small accuracy gains in this regime (median $+\RTuneAccGain$ points at the plateau and $+\RTuneAccSmallGain$ at $n=16$, over \RNTunePairs{} learner--dataset pairs; Table~\ref{tab:tuning}). Its effect on dependency is mixed and informative. Selection makes the learner \emph{less} replace-one stable in \RTuneFlipUp\% of pairs: a discrete choice that can switch when one point changes is a source of instability absent from any fixed configuration. Yet tuning \emph{reduces} membership leakage for every learner (negative median $\Delta$LiRA AUC throughout) and reduces f-CMI and memorisation for all tree-based learners and the MLP, consistent with CV choosing more regularised configurations at small $n$.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_radar_tuned.pdf}
+\caption{Default (coloured, filled) vs.\ tuned (black, dashed) profiles on the five tuned datasets; each scenario is ranked separately. Titles: overall rank default $\to$ tuned.}\label{fig:tuned}
+\end{figure}
+
+\begin{table}[!htbp]\centering\small
+\caption{Paired effect of tuning (median over the five datasets; tuned $-$ default). Accuracy in points; N@90 as $\log_2$ ratio.}\label{tab:tuning}
+\resizebox{\textwidth}{!}{\input{generated/tab_tuning_effects.tex}}
+\end{table}
+
+\FloatBarrier
+\subsection{RQ5b: matched compute}\label{sec:rq5b}
+Figure~\ref{fig:budget} ranks learners by the accuracy they reach when every training run (tuning included) must fit within a CPU budget. In the default scenario, \RBudLoDBest{} and \RBudLoDSecond{} lead at \RBudLo\,s, while \RBudHiDBest{} and \RBudHiDSecond{} lead at \RBudHi\,s. The rank correlation between the two budgets is $\rho=\RBudRhoD$, so the ordering is essentially reshuffled. With tuning cost included, the untuned learners lead at the smallest budget (\RBudLoTBest, \RBudLoTSecond{} at \RBudLo\,s), since tuning multiplies the cost of every fit, and \RBudHiTBest{} leads at the largest. Data-matched comparisons (the accuracy column of Table~\ref{tab:ranks}) therefore favour high-capacity ensembles, compute-matched comparisons at small budgets favour SVM and $k$NN, and the dependency profile is a third, separate axis.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_rq5_budget.pdf}
+\caption{RQ5: mean accuracy rank when each training run must fit within a CPU budget (largest affordable $n$; majority baseline if none). Rows sorted by rank at the largest budget.}\label{fig:budget}
+\end{figure}
+
+\paragraph{Budgeted random search.} Table~\ref{tab:rs} and Fig.~\ref{fig:rs} compare tuning procedures at matched per-run CPU budgets. Random search tries a median of \RRSCfgMin{} (\RRSCfgMinAlgo) to \RRSCfgMax{} (\RRSCfgMaxAlgo, the cap) configurations in 3\,s; at 0.3\,s \RRSNoneLearners{} of 12 learners cannot finish even one CV round beyond the default and fall back to it. Gains over the defaults are tiny. At $n=1024$ the median gain is $\RRSGainHiLarge$ points for 3\,s and $\RRSGainLoLarge$ for 0.3\,s, against $\RGridGainLarge$ for the four-point grid; 3\,s random search beats the grid in only \RRSBeatsGridLarge\% of learner--dataset cases. At $n=128$, the CV estimates are so noisy that random search is worse than the defaults in \RRSWorseDefaultSmall\% of cases (median $\RRSGainHiSmall$). The largest gain is for \RRSTopGainAlgo{} (\RRSTopGain{} points at $n=1024$). Tuning also reshuffles the accuracy ranking of learners: the median Kendall $\tau$ with the default ranking is \RTauAccRShiSmall{} at $n=128$ and \RTauAccRShiLarge{} at $n=1024$ for 3\,s random search. At these sample sizes, then, the choice of learner matters far more than the tuning procedure, and more tuning at small $n$ mainly adds variance. This is consistent with the stability cost of selection found in §\ref{sec:tuning}.
+
+\paragraph{How data-dependent is a tuned learner?} Table~\ref{tab:tuneddep} and Fig.~\ref{fig:tuneddep} answer this directly. Every tuning procedure makes learners less replace-one stable: the median flip rate rises from \RFlipMedDef{} (default) to \RFlipMedGrid{} (grid), \RFlipMedRSn{} (8-configuration random search) and \RFlipMedRSt{} (0.3\,s random search), up in \RFlipUpGrid\%, \RFlipUpRSn\% and \RFlipUpRSt\% of learner--dataset cases. The time-budgeted search is less affected, partly because the expensive learners often cannot try more than the default within 0.3\,s. Tuning also makes otherwise deterministic learners (NB, LDA, LR, SVM, $k$NN) seed-dependent through the randomised CV splits: median seed-only disagreement rises from \RSeedMedDef{} to \RSeedMedGrid--\RSeedMedRSn. Replicability under shared randomness is unchanged (median disagreement \RDisMedDef{} vs.\ \RDisMedGrid--\RDisMedRSn), so the extra instability comes from the selection step reacting to single points and to the split, not from noisier final models. The concern that a wall-clock stopping rule makes runs irreproducible is real but small: with the same data and seed, only \RRerunPosRSt{} of \RRerunN{} time-budgeted cases gave different predictions across refits (at most \RRerunMaxRSt, \RRerunMaxAlgo), and none of the count-based ones did.
+
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Data dependency of tuned learners (medians over spambase and churn, $n=\RNzero$).}\label{tab:tuneddep}
+\resizebox{\textwidth}{!}{\input{generated/tab_tuned_dependency.tex}}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_tuned_dependency.pdf}
+\caption{Data dependency of default, grid-tuned and random-search-tuned learners.}\label{fig:tuneddep}
+\end{figure}
+
+\begin{table}[!htbp]\centering\small
+\caption{Budgeted random search vs.\ grid tuning: median accuracy gain over the defaults (points; five datasets, 3 replicates) and median number of configurations tried.}\label{tab:rs}
+\input{generated/tab_rs.tex}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_rs_gains.pdf}
+\caption{Median accuracy gain over the defaults for grid tuning and budgeted random search.}\label{fig:rs}
+\end{figure}
+
+\FloatBarrier
+\subsection{Multi-class replication}\label{sec:mc}
+Figure~\ref{fig:mc} overlays the binary profiles (\RNDatasets{} datasets, ranked over the same \RMCNLearners{} learners) and the multi-class profiles (\RMCNDatasets{} datasets). The profiles replicate moderately well: Kendall $\tau=\RMCTauoverall$ for the overall ranking, from \RMCTauMin{} (\RMCTauMinAxis) to \RMCTauMax{} (\RMCTauMaxAxis) per axis. Replace-one stability is the most transferable axis, and drop-robustness, already the noisiest proxy, the least. \RMCBest{} is the least and \RMCWorst{} the most data-dependent of these learners on multi-class data (binary: \RMCBestBin{} and \RMCWorstBin). All \RMCNPairs{} headline correlations keep their sign (Table~\ref{tab:mc}), including the positive link between sample efficiency and low information or memorisation among non-private learners (multi-class SE--REP $\rho=\RMCSEREP$, SE--MEM \RMCSEMEM, SE--CMI \RMCSECMI, SE--STAB \RMCSESTAB, SE--COMP \RMCSECOMP). The f-CMI bound remains informative (non-vacuous in \RMCFracCMINonvac\% of cells, median \RMCMedTight$\times$ the gap).
+\emph{Anchor test on multi-class data.} The multi-class DP learners are DP-MLP and a multi-class DP-LR (one-vs-rest output perturbation with $\varepsilon/K_c$ per class, which is $\varepsilon$-DP by basic composition). With the multi-class DP learners (audited $\hat\varepsilon_{\mathrm{lb}}\le\RMCDPMLPeightEps$; noise-free twin \RMCSGDMLPEps) the multi-class picture matches the binary one (Table~\ref{tab:mcanchor}). The positive sample-efficiency links of the non-private learners vanish or reverse: SE--REP falls from \RMCAnonDPSEREP{} to \RMCAallSEREP, SE--MEM from \RMCAnonDPSEMEM{} to \RMCAallSEMEM{} and SE--STAB from \RMCAnonDPSESTAB{} to \RMCAallSESTAB. The DP learners are the least sample-efficient (SE ranks \RMCVDPLRoneSE, \RMCVDPLReightSE, \RMCVDPMLPoneSE{} and \RMCVDPMLPeightSE{} of \RMCNAlgosAll) while leaking least (MIA ranks \RMCVDPLRoneMIA--\RMCVDPMLPeightMIA). The anchor effect is thus not specific to binary tasks.
+
+\begin{table}[!htbp]\centering\small
+\caption{Multi-class anchor test: within-dataset rank correlations with and without the two DP-MLP learners.}\label{tab:mcanchor}
+\input{generated/tab_mc_anchor.tex}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_radar_multiclass.pdf}
+\caption{Binary (coloured, filled) vs.\ multi-class (black, dashed) profiles for the \RMCNLearners{} non-private learners that support multi-class labels. Titles: overall rank binary $\to$ multi-class.}\label{fig:mc}
+\end{figure}
+\begin{table}[!htbp]\centering\small
+\caption{Headline correlations on binary vs.\ multi-class datasets (same \RMCNLearners{} learners).}\label{tab:mc}
+\input{generated/tab_multiclass.tex}
+\end{table}
+
+\FloatBarrier
+\section{Sample size, noise scale, estimators and tuning}\label{sec:v89}
+Let us now turn to the analyses that support the two-routes results of the main paper (\Mref{sec:res-routes}). Recall that the first route to low data dependency is low capacity and the second is injected noise; the subsections below give the full tables behind each test of this picture.
+\subsection{Replication at $n_0=1000$}\label{sec:n1000}
+Tier-1 (STAB, REP, COMP) and tier-2 proxies were recomputed at $n_0=1000$ on \RNkDatasets{} datasets (spambase, magic, ring; 20 replace-one probes, $K=48$). Table~\ref{tab:n1000s} compares the key correlations with $n_0=200$ on the same datasets; \RNkSignAgree{} of \RNkNPairs{} keep their sign and the profile ordering is preserved (Kendall $\tau=\RNkTauProfile$).
+\begin{table}[!htbp]\centering\small
+\caption{Key correlations at $n_0=200$ and $n_0=1000$ on the same \RNkDatasets{} datasets.}\label{tab:n1000s}
+\input{generated/tab_n1000.tex}
+\end{table}
+
+\subsection{Sample-size sweep of the pooled relation}\label{sec:nsweep}
+Tier-2 proxies for all learners at $n_0\in\{500,1000,2000\}$ ($K=32$ selections, fresh randomness) on \RNswNDatasets{} datasets whose training pools hold at least $2n_0$ points; $n_0=200$ values are from the main study ($K=128$). SE is the learner's N@90 from its full learning curve and does not depend on $n_0$. Table~\ref{tab:nsweep} gives Spearman correlations of within-dataset ranks with 95\% dataset-bootstrap intervals.
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Sample efficiency vs.\ dependency proxies as $n_0$ grows, for three learner sets.}\label{tab:nsweep}
+\resizebox{\textwidth}{!}{\input{generated/tab_nsweep.tex}}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.85\textwidth]{fig_nsweep.pdf}
+\caption{Rank correlation between sample efficiency and memorisation (left) or f-CMI (right) as the training size grows ($K=32$ at every size; SE from the full learning curve), for ordinary learners, ordinary plus DP learners, and all learners (\RNswNDatasets{} datasets; 95\% dataset-bootstrap bands). Moved here from the main paper.}\label{fig:nsweep}
+\end{figure}
+
+The $n_0=200$ point uses the same $K=32$, so all four sizes share one estimator resolution (the main study's $n_0=200$ values use $K=128$). Table~\ref{tab:ratios} explains why the pooled relation stays masked: per dataset, the median DP learner's memorisation and LiRA advantage remain a small fraction of the median ordinary learner's at every size. The f-CMI ratio is inflated at $K=32$ by the plug-in floor.
+\begin{table}[!htbp]\centering\small
+\caption{Median (over datasets) of the ratio between the DP learners' and the ordinary learners' median proxy value, by training size.}\label{tab:ratios}
+\input{generated/tab_group_ratios.tex}
+\end{table}
+
+\subsection{Noise-scale dial and noise-to-signal ratio}\label{sec:noisedial}
+The noisy MLP adds unclipped Gaussian noise of standard deviation $s$ to every summed minibatch gradient (no privacy guarantee). We vary $s\in\{0,1,4,16,64,256\}$ on \RNDialNDatasets{} binary datasets (all except MNIST) and record, for every SGD-trained MLP (this dial, DP-MLP at $\varepsilon\in\{1,8\}$, the clipped noise-free twin and the main noisy MLP), the \emph{noise-to-signal ratio} $\mathbb E\|\xi_t\|/\mathbb E\|g_t\|$ between the injected noise and the summed (clipped) minibatch gradient, at $n_0=\RNzero$ (3 seeds). Figure~\ref{fig:noisedial} and Table~\ref{tab:noisedial} show the results.
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.9\textwidth]{fig_noise_dial.pdf}
+\caption{Memorisation and N@90 against the noise-to-signal ratio for all SGD-trained MLPs (medians over datasets). Blue: noisy MLP without privacy guarantee (circles and line: noise-scale dial $s$; diamond: main noisy MLP); red: DP-MLP (DP-SGD, $\varepsilon\in\{1,8\}$); green: noise-free twin (SGD-MLP). Learners without noise are plotted at a ratio of 0.}\label{fig:noisedial}
+\end{figure}
+\begin{table}[!htbp]\centering\small
+\caption{Noise-scale dial for the non-private noisy MLP (medians over \RNDialNDatasets{} datasets).}\label{tab:noisedial}
+\input{generated/tab_noise_dial.tex}
+\end{table}
+
+\subsection{Tuning on eight datasets}\label{sec:tuning10}
+The dependency of tuned learners (replace-one stability, replicability with shared and independent seeds, same-seed reruns) was extended from two to \RTuneNDatasets{} datasets, and tuning gains at $n\in\{128,1024\}$ from five to \RGainNDatasets{} datasets. Grid search uses 4 configurations and 3-fold CV inside every training run; random search uses 8 configurations or a CPU budget of 0.3 or 3 s per training run, validation included. Tier-2 proxies of seven tuned learners were computed on \RTTwoNDatasets{} datasets ($K=32$).
+\begin{table}[!htbp]\centering\small
+\caption{Accuracy gain of tuning over library defaults (points; medians over datasets and learners) and share of cases where tuning is worse.}\label{tab:gains8}
+\input{generated/tab_tuning_gains8.tex}
+\end{table}
+
+\subsection{Effect-size profiles}\label{sec:effect}
+For each proxy, a learner's effect size is the median over datasets of $\log_2(v/\tilde v)$, where $\tilde v$ is the value of the dataset's median learner and small resolution floors are added to both (e.g.\ 0.005 for f-CMI, MEM and LiRA advantage). Table~\ref{tab:effect} lists all learners; Figure~\ref{fig:effect} draws twelve of them. Effect sizes and mean ranks agree closely (per-axis Spearman \RRawRankRhoMin--\RRawRankRhoMed, median \RRawRankRhoMed).
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Effect-size profiles: median $\log_2$ fold change against the dataset's median learner (+1 = twice as dependent).}\label{tab:effect}
+\resizebox{\textwidth}{!}{\input{generated/tab_effect_profiles.tex}}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_radar_effect.pdf}
+\caption{Effect-size profiles (grey ring = median learner; outward = less dependent; clipped at a factor of 8 either way).}\label{fig:effect}
+\end{figure}
+
+\subsection{Robustness to the data split}\label{sec:seeds}
+Every dataset in the main study has one fixed test set and training pool, drawn with one master seed; all repetitions (learning curves, replicability samples, supersample selections) sample within that pool. In this section we check that the conclusions do not depend on this particular split. We reran the main tier-1 measures (learning curves, stability, replicability, compression) and the tier-2 supersample measures ($K=128$ in classification, $K=64$ in regression) for all default learners under two further master seeds, which draw new test sets and training pools, on \RSeedNDatasets{} classification tasks (spambase, phoneme, magic, twonorm, churn, adult, kr-vs-kp, long-tail) and \RSeedRgNDatasets{} regression tasks (cpu\_act, pol, house\_8L, puma8NH, cpu\_small, houses, fried, long-tail). The unlearning cost and the procedural scenarios were not repeated. In plain terms, we asked: had we drawn different test sets at the start, would any conclusion change?
+
+The answer is no. Learner profiles (mean within-dataset ranks) agree across the three splits: Kendall $\tau=\RSeedTauOverall$ overall for classification and \RSeedRgTauOverall{} for regression, with median per-axis $\tau$ of \RSeedTauAxisMed{} and \RSeedRgTauAxisMed. The least stable axis is drop-robustness ($\tau=\RSeedTauAxisMin$ and \RSeedRgTauAxisMin), in line with its weak relation to every other proxy in the main paper. Table~\ref{tab:seeds} gives the headline correlations on each split. \RSeedSignAgree{} of \RSeedNCorr{} classification and \RSeedRgSignAgree{} of \RSeedRgNCorr{} regression correlations keep their sign on all three splits; the exception is the ordinary-plus-DP SE--MEM correlation in classification, which rounds to zero on the original split and is slightly negative on the two new ones. The gap between the ordinary-learner and the pooled SE--MEM correlation---the signature of the two routes---is at least \RSeedRouteGapMin{} (classification) and \RSeedRgRouteGapMin{} (regression) on every split.
+\begin{table}[!htbp]\centering\small
+\caption{Headline rank correlations on the original split (0) and on two further train/test splits (1, 2), for \RSeedNDatasets{} classification and \RSeedRgNDatasets{} regression datasets.}\label{tab:seeds}
+\input{generated/tab_seeds.tex}
+\end{table}
+
+\subsection{Estimator validation}\label{sec:mival}
+Several conclusions of the main paper rest on estimates of mutual information from a finite number $K$ of selections, so let us check how accurate the estimators are when the true value is known. We simulate supersamples in which members are predicted correctly with probability $a_{\text{in}}$ and non-members with probability $a_{\text{out}}$; the true per-pair mutual information then has a closed form (Table~\ref{tab:mival}). With two classes both estimators are accurate, apart from a positive floor that shrinks with $K$ (about \RMIFloorKthirtytwo{} nats at $K=32$ and \RMIBiasNullBin{} at $K\ge64$). With five classes our permutation-corrected f-CMI under-estimates large values, whereas the loss-based estimator remains accurate.
+\begin{table}[!htbp]\centering\small
+\caption{CMI estimators on simulated supersamples with known per-pair mutual information (5 repetitions; the main study uses $K=128$ at $n_0=200$, the sample-size sweep $K=32$). Errors are uniform over the wrong classes, so f-CMI and loss-based CMI (e-CMI) have the same true value. In each row, the estimate closer to the truth is in bold (both when tied). \ours{} marks the estimator proposed in this paper.}\label{tab:mival}
+\input{generated/tab_mi_validation.tex}
+\end{table}
+
+\subsection{Loss-based CMI for multi-class tasks}\label{sec:ecmi}
+The multi-class f-CMI estimator works on $K_c^2$ joint prediction outcomes per pair and under-estimates large values (Sect.~\ref{sec:mival}). The loss-based (evaluated) CMI of \citet{hellstrom2022ecmi}, $I(U_i;(\ell(z_{i,0}),\ell(z_{i,1})))$ with 0-1 losses, has only four joint outcomes, lower-bounds f-CMI by data processing and still bounds the 0-1 generalisation gap. On binary tasks the two coincide. On the \RMCecmiNDatasets{} multi-class tasks the two estimates rank learners alike (median within-dataset $\rho=\RMCecmiRho$); the e-CMI bound is non-vacuous in \RMCecmiNonvac\% of cells.
+
+
+\section{Regression}\label{sec:regsupp}
+In this section we give the methods and all results of the regression study, which the main paper summarises in \Mref{sec:regression}. Recall that the regression study repeats every part of the classification study, with continuous analogues of the proxies.
+
+\subsection{Methods}
+\paragraph{Data.} Twelve PMLB regression tasks (197\_cpu\_act, 201\_pol, 215\_2dplanes, 218\_house\_8L, 225\_puma8NH, 227\_cpu\_small, 294\_satellite\_image, 344\_mv, 503\_wind, 537\_houses, 564\_fried, 529\_pollen) and a synthetic long-tailed task with 300 Zipf-distributed sub-populations, each with its own random target level. Each dataset has a fixed random test set (1000 points or 30\%) and a training pool capped at 6000 points. Targets are standardised with the pool mean and standard deviation (public statistics), so $\sigma_y=1$ and all proxies are in units of $\sigma_y$ or $\sigma_y^2$. Squared errors are capped at $4\sigma_y^2$ everywhere, including in $R^2$.
+\paragraph{Learners.} Ordinary: OLS, ridge ($\alpha=1$), Bayesian ridge, $k$NN ($k=5$), RBF SVR, CART, RF and ET (100 trees), GBT, AdaBoost.R2 (50 depth-3 trees), MLP (64--64, as in classification) and a one-hidden-layer SGD-trained MLP. DP: ridge by sufficient-statistics perturbation (rows clipped to unit norm after public standardisation, targets clipped to $[-3\sigma_y,3\sigma_y]$; Gaussian noise on $X^\top X$ and $X^\top y$ with replace-one $L_2$ sensitivity $\sqrt8$, $\delta=10^{-5}$, plus a ridge term that keeps the noisy system well posed), DP-SGD MLP (squared loss, per-example clipping, RDP accountant) and a DP random regression forest (data-independent random trees on public quantile maps; Laplace-noised leaf counts and sums, shrunk towards the public mean), each at $\varepsilon\in\{1,8\}$. Noise: ridge on Laplace-privatised targets (label-DP, $\varepsilon=1$) and the noisy MLP (unclipped gradient noise, $s=1$). For the Gaussian mechanism with $\varepsilon>1$ the classical calibration is used as a heuristic; the resulting guarantee should be read as approximate.
+\paragraph{Proxies.} Table~\ref{tab:regproxies} lists the regression analogue of every proxy. Tier-2 uses $K=64$ selections at $n_0=200$ with fresh randomness per selection; the CMI proxy is the loss-based CMI of the squared error thresholded at its median in each experiment, whose bound applies to the thresholded loss; LiRA uses $\exp(-\text{squared error})$ as its confidence score. The unlearning cost deletes the 10 most memorised and 10 random examples of the first selection and records the mean absolute change of test predictions; an example counts as forgotten when its own prediction moves by more than $0.1\sigma_y$.
+\begin{table}[!htbp]\centering\small
+\caption{Regression analogues of the proxies (lower = less data-dependent; $\sigma_y=1$ after public standardisation). \ours{} marks proxies proposed in this paper.}\label{tab:regproxies}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lll@{}}\toprule
+Key & Classification & Regression\\\midrule
+SE & N@90 on the accuracy curve & N@90 on the $R^2$ curve (gain over the mean predictor)\\
+STAB & replace-one flip rate & replace-one mean $|f_S(x)-f_{S'}(x)|$\\
+REP & disagreement across independent samples & RMS difference of predictions across independent samples (shared seed)\\
+COMP & $k^*/n$ reproducing 95\% of training predictions & $k^*/n$ reproducing 95\% of training predictions within $0.1\sigma_y$\ours\\
+LBLN & effective sample loss, 20\% flipped labels & effective sample loss, 20\% targets replaced by permuted targets\ours\\
+CMI & f-CMI of predictions & loss-based CMI of the thresholded squared error\\
+MIA & LiRA on true-label confidence & LiRA on $\exp(-\text{squared error})$\\
+MEM & $\Pr[\text{correct}\mid\text{out}]$ vs.\ $\Pr[\text{correct}\mid\text{in}]$ & $\mathbb E[\text{squared error}\mid\text{out}]-\mathbb E[\text{squared error}\mid\text{in}]$\\
+FRAG & accuracy lost dropping influential examples & $R^2$ lost dropping influential examples\ours\\
+UNL & test predictions changed by exact deletion & mean $|f_S-f_{S\setminus\{j\}}|$ on test points after exact deletion\ours\\\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Scenarios.} Dials on eight datasets (CART depth, DP-SSP $\varepsilon\in[0.25,64]$ and no noise, noisy-MLP noise scale $s\in\{0,\dots,256\}$) and neural dials on six (width $H\in\{2,\dots,512\}$ with and without weight decay, with the learning rate scaled by $\min(1,128/H)$; dropout $p\in\{0,\dots,0.75\}$); sample-size sweep at $n_0\in\{200,500,1000,2000\}$ with $K=32$ on eight datasets; tuning (4-configuration grid and 8-configuration random search, 3-fold CV inside every training run) for eight learners on six datasets, with tier-2 proxies of tuned learners on four; drift on four real time-ordered streams (UCI hourly bike sharing, target $\log(1+\text{rentals})$; Beijing PM2.5, target $\log(1+\text{PM2.5})$, 41{,}757 hours with a measurement; NSW electricity demand, the regression column of Elec2; King County house sales ordered by sale date, target log price; year, running-index, date, identifier, zipcode and coordinate columns removed, while periodic fields such as month and hour are kept), four PC1-ordered covariate-shift streams and two Friedman streams with abrupt or gradual concept drift (feature roles swap), with frozen, retrained (256/1024/4096-point windows) and River streaming regressors (Hoeffding tree, adaptive Hoeffding tree, adaptive random forest); four data conditions (20\% target corruption, irrelevant features, 20\% MCAR missingness, selection bias along the first principal direction); matched compute from recorded fit times; two further independent supersamples on four datasets; and a tier-1 replication at $n_0=1000$ on three datasets.
+
+\subsection{Results}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_reg_radar.pdf}
+\caption{Regression rank profiles (outer = less data-dependent).}\label{fig:regradar}
+\end{figure}
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Regression headline profile: medians over \RRgNDatasets{} datasets in raw units, with mean within-dataset rank (1 = least dependent of \RRgNAlgos) in brackets; learners ordered by overall mean rank. Best value per column in bold (highest $R^2$; lowest otherwise), together with the corresponding learner.}\label{tab:reg-headline}
+\resizebox{\textwidth}{!}{\input{generated/tab_reg_headline.tex}}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.5\textwidth]{fig_reg_corr.pdf}
+\caption{Regression: Spearman correlation of within-dataset ranks between proxies.}\label{fig:regcorr}
+\end{figure}
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Regression dials (medians over datasets). Best value per column within each dial in bold.}\label{tab:regdials}
+\resizebox{\textwidth}{!}{\input{generated/tab_reg_dials.tex}}
+\end{table}
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Regression sample-size sweep: sample efficiency against dependency proxies as $n_0$ grows ($K=32$ at every size; 95\% dataset-bootstrap intervals).}\label{tab:regnsweep}
+\resizebox{\textwidth}{!}{\input{generated/tab_reg_nsweep.tex}}
+\end{table}
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Regression unlearning cost (medians over datasets). Best value per column in bold, together with the corresponding learner. \ours{} marks the proxy proposed in the paper.}\label{tab:regunl}
+\input{generated/tab_reg_unlearning.tex}
+\end{table}
+\begin{table}[!htbp]\centering\small
+\caption{Regression: dependency of tuned learners (medians over datasets and learners). Lowest value per column in bold.}\label{tab:regtuning}
+\input{generated/tab_reg_tuning.tex}
+\end{table}
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Regression drift (medians over learners, $R^2$ points) on four real, four covariate-shift (PC1-ordered) and two synthetic streams. Recent$-$random: future $R^2$ of a model trained on the last 1024 past points minus that of one trained on 1024 random past points. Best retraining window per stream in bold.}\label{tab:regdrift}
+\input{generated/tab_reg_drift.tex}
+\end{table}
+\begin{table}[!htbp]\centering\small
+\caption{Regression singleton check: targets $N(0,1)$ independent of the features ($n_0=200$, 64 selections). Out-of-sample (capped) loss is at least $\mathbb E[\min(y^2,4)]\approx\RRgLBFloor$ for every learner, so interpolating learners memorise at least that much.}\label{tab:reglb}
+\input{generated/tab_lower_bound_reg.tex}
+\end{table}
+
+\section{The procedure around a learner}\label{sec:procedure}
+In the main paper we studied learners with their default settings, trained once on i.i.d.\ data, and only summarised how the procedure around a learner changes the picture (\Mref{sec:res-procedure}). In this section we give the full results, first for classification and then for regression. Recall that, throughout, tuning is \emph{per sample}: the validation data are counted against the training size $n$, as they would be in practice.
+
+\paragraph{Streams.} For the classification drift study we use twelve streams: four real streams (electricity prices, airline delays, forest cover, and weather), four synthetic streams with abrupt or gradual concept drift (SEA and AGRAWAL generators) and four covariate-shift streams built by ordering a PMLB task by its first principal component. For regression we use ten streams: four real time-ordered streams---hourly bike rentals \citep{fanaee2014event}, hourly PM2.5 air pollution in Beijing \citep{liang2015assessing}, half-hourly electricity demand in New South Wales \citep{harries1999splice} and house sales in King County, Washington, in order of sale date\footnote{House Sales in King County, USA (Kaggle dataset): \url{https://www.kaggle.com/datasets/harlfoxem/housesalesprediction}}---four PC1-ordered covariate-shift streams and two Friedman streams with abrupt or gradual concept drift (Sect.~\ref{sec:regsupp}). In all cases the first 60\% of a stream is the past, the last 20\% the future, and prequential evaluation starts at 80\%.
+\paragraph{Tuning.} On \RTuneNDatasets{} datasets and \RTuneNLearners{} tunable learners, per-sample tuning, with the validation data counted against $n$, makes learners less stable (Table~\ref{tab:tuning8}). The median replace-one flip rate rises from \RTuneFlipDef{} with defaults to \RTuneFlipGrid{} with grid search, \RTuneFlipRSn{} with 8-configuration random search and \RTuneFlipRSb{} with a 0.3-second random search; grid search raises it in \RTuneFlipUpGrid\% of \RTuneNPairsGrid{} (dataset, learner) pairs (Wilcoxon $p=\RTuneFlipPGrid$). Tuning also makes learners seed-dependent through their cross-validation splits (seed-only disagreement from \RTuneSeedDisDef{} to \RTuneSeedDisGrid--\RTuneSeedDisRSn), while disagreement across independent samples barely changes. On the information axes, however, tuning works the other way, because it tends to select more regularised configurations: over \RTTwoNPairs{} pairs on \RTTwoNDatasets{} datasets, tuned learners memorise more in only \RTTwoMemUp\% of pairs (median change \RTTwoMemMed) and leak more to the membership attack in only \RTTwoMIAUp\% (median change \RTTwoMIAMed). In other words, tuning trades hypothesis stability for lower information-type dependency. And it buys little accuracy at these sizes: over \RGainNDatasets{} datasets the median gain over defaults is \RGainGridonetwoeight{} (grid) and \RGainRSbigonetwoeight{} (3-second random search) points at $n=128$, and \RGainGridonezerotwofour{} and \RGainRSbigonezerotwofour{} at $n=1024$; at $n=128$ tuning is worse than the defaults in \RWorseGridonetwoeight--\RWorseRSbigonetwoeight\% of cases (Sect.~\ref{sec:tuning10}). Rank profiles, finally, are robust to tuning (Kendall $\tau=\RTauoverall$).
+
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Dependency of tuned learners: medians over \RTuneNDatasets{} datasets and \RTuneNLearners{} learners. Lowest (least dependent) value per column in bold.}\label{tab:tuning8}
+\input{generated/tab_tuning8.tex}
+\end{table}
+
+\paragraph{Drift.} We use \RDriftNStreams{} streams of three kinds: four real streams, four synthetic streams with abrupt or gradual concept drift, and four covariate-shift streams (Table~\ref{tab:drift12}). Models trained on the past lose a median of \RDriftLossreal{} (real), \RDriftLosssynthetic{} (synthetic) and \RDriftLossshift{} (covariate shift) accuracy points on the future, and the more accurate learners lose more on \RDriftRhoAccPos{} of \RDriftNStreams{} streams (median within-stream $\rho=\RDriftRhoAccAll$). Training on the most recent window instead of a random past sample helps only under covariate shift (median \RRecentGainshift{} points, against \RRecentGainreal{} on real and \RRecentGainsynthetic{} on synthetic streams). Periodic retraining helps in \RRetrainAllHelps\% of (stream, learner) cases (median \RRetrainAllGain{} points); a 1024-point window is the best or near-best choice on every kind of stream (Fig.~\ref{fig:drift12}); and streaming learners beat the best retrained batch learner on only \RRiverBeatsRetrain{} of \RDriftNStreams{} streams. Neither the drift loss nor the retraining gain is related to a learner's dependency profile (median within-stream $\rho$ \RDepDriftLossRho{} and \RDepRetrainGainRho). Put simply, under drift it matters much more \emph{how often} a model is refreshed than \emph{which} model it is.
+
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Drift on twelve streams (medians over learners, accuracy points). Drift loss: i.i.d.\ minus future accuracy ($n=1024$, random past sample); recent$-$random: future accuracy when training on the latest 1024 past points instead; retraining gain: prequential accuracy of periodic retraining on a sliding window minus that of a frozen model; River$-$retrain: best streaming learner minus best retrained batch learner; best: best learner and mode (r = 1024-point window). Best retraining window per stream in bold.}\label{tab:drift12}
+\resizebox{\textwidth}{!}{\input{generated/tab_drift12.tex}}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.85\textwidth]{fig_drift12.pdf}
+\caption{Left: median retraining gain by window size and stream kind. Right: drift loss against i.i.d.\ accuracy (one point per stream and learner).}\label{fig:drift12}
+\end{figure}
+
+\paragraph{Compute and imperfect data.} Under matched CPU budgets the accuracy ranking reshuffles ($\rho=\RBudRhoD$ between budgets of \RBudLo\,s and \RBudHi\,s per training run; Sect.~\ref{sec:rq5b}). Robustness to label noise, imbalance, irrelevant features, missing values and selection bias is multi-dimensional (median pairwise $\rho=\RCondRhoMed$) and tied to memorisation only for label noise ($\rho=\RCondRhoMEMlabelnoise$).
+
+\paragraph{Regression.} The effects of tuning are weaker in regression than in classification. Random search still makes learners less stable (the replace-one prediction change rises in \RRgTuneFlipUpRSn\% of (dataset, learner) pairs, Wilcoxon $p=\RRgTuneFlipPRSn$) and much more seed-dependent (seed-only RMS difference from \RRgTuneSeedDisDef{} to \RRgTuneSeedDisRSn, $10^{-2}\sigma_y$), but for grid search the increase in instability (\RRgTuneFlipUpGrid\% of pairs, $p=\RRgTuneFlipPGrid$) is not significant, and tuned learners memorise more in \RRgTTwoMemUp\% of pairs and leak more in \RRgTTwoMIAUp\%, so the trade of stability for lower memorisation that we saw in classification is not clear here. The accuracy gains of tuning are again small (median \RRgGainGridonetwoeight{} $R^2$ points at $n=128$ and \RRgGainGridonezerotwofour{} at $n=1024$ for grid search). Under drift (\RRgDriftNStreams{} streams, \RRgDriftNreal{} of them real), periodic retraining helps in \RRgRetrainHelps\% of (stream, learner) cases (median \RRgRetrainGain{} $R^2$ points), and in \RRgRetrainHelpsreal\% on the real streams alone (median \RRgRetrainGainreal{} points); streaming learners never beat the best retrained batch learner (\RRgRiverBeats{} of \RRgDriftNStreams{} streams); and a learner's dependency profile is at most weakly related to its drift loss ($\rho=\RRgDepDriftRho$). The real streams add one lesson that the semi-synthetic ones could not teach. Three of them are hourly or half-hourly and strongly seasonal, so a window of the most recent 1024 points covers only a few weeks: on the real streams, training on the most recent window is \emph{worse} than training on a random past sample (median \RRgRecentGainreal{} points), and the longest retraining window (\RRgBestWinreal{} points) is the best one. In plain terms, on real data ``recent'' must still be long enough to cover the cycles of the process; how often, and on how much data, a model is refreshed matters more than which model it is. Robustness to data conditions is again multi-dimensional (median pairwise $\rho=\RRgCondRhoMed$), and under matched compute the $R^2$ ranking reshuffles ($\rho=\RRgBudRho$ between budgets of 0.01 and 0.3\,s per training run). Full tables are Tables~\ref{tab:regtuning} and \ref{tab:regdrift}.
+
+\section{Methods proposed in the paper: derivations and protocols}\label{sec:newmethods}
+In this section we give the details of the methods proposed in the main paper that are not standard: the predicted sample-size inflation of a noise mechanism (\Mref{sec:res-routes}) and the numerical check of the dependency lower bounds (\Mref{sec:routes-single}).
+
+\subsection{Predicted sample-size inflation}\label{sec:inflation}
+Recall that the noise-to-signal ratio (NSR) of a learner compares the size of the noise injected during training with the size of what is learned, and that NSRs of different mechanisms are not directly comparable. The predicted inflation converts each NSR into a common unit: the factor by which the noise increases the number of training examples needed for a given accuracy. The idea in all three cases is the same: injected noise acts like extra estimation noise, and estimation noise variance falls as $1/n$, so adding a noise variance $V_{\text{inj}}$ to an estimation variance $V_{\text{est}}$ has the same effect as dividing $n$ by $1+V_{\text{inj}}/V_{\text{est}}$.
+\begin{itemize}
+\item \emph{Output perturbation (DP-LR).} The released weights are $\hat w+b$ with $\|b\|\sim\mathrm{Gamma}(d,2/(n\lambda\varepsilon))$, so $\mathbb E\|b\|^2=d(d+1)(2/(n\lambda\varepsilon))^2$. The estimation covariance of $\hat w$ is estimated by the sandwich formula $\mathrm{Cov}(\hat w)\approx H^{-1}\Sigma H^{-1}/n$, where $H$ is the Hessian of the regularised logistic loss and $\Sigma$ the covariance of per-example gradients. Variance-based inflation: $1+\mathbb E\|b\|^2/\mathrm{tr}\,\mathrm{Cov}(\hat w)$. Risk-weighted inflation compares excess risks instead, $\mathbb E[b^\top H b]=\mathbb E\|b\|^2\,\mathrm{tr}(H)/d$ against $\mathrm{tr}(H\,\mathrm{Cov}(\hat w))=\mathrm{tr}(\Sigma H^{-1})/n$.
+\item \emph{Gradient noise (DP-SGD and noisy MLPs).} At every step we record the sampling variance of the summed (clipped) minibatch gradient, $V_{\text{samp}}=\sum_i\|g_i-\bar g\|^2$, and the injected variance $V_{\text{inj}}=P\,s^2$ for $P$ parameters and noise standard deviation $s$. Variance-based inflation: $1+\overline{V_{\text{inj}}}/\overline{V_{\text{samp}}}$, averaged over steps. The risk-weighted version weights both by the empirical Fisher matrix $F=G^\top G/B$ of the minibatch's per-example gradients $G$, which gives $1+s^2\,\mathrm{tr}(GG^\top)/\|GG^\top\|_F^2$ per step.
+\item \emph{Label randomised response (RR-LR).} Randomised response keeps each label with probability $\kappa=e^{\varepsilon}/(e^{\varepsilon}+K_c-1)$, which scales the label signal by $\kappa-(1-\kappa)/(K_c-1)$ (for $K_c=2$, by $1-2p$ with $p=1-\kappa$). The inflation is the inverse square of this factor.
+\end{itemize}
+The \emph{observed} inflation at $n=1024$ is $n/n_{\text{twin}}$, where $n_{\text{twin}}$ is the training size at which the noise-free twin (Noisy-MLP with $s=0$, SGD-MLP, DP-LR without noise, or LR) reaches the noisy learner's accuracy at $n$, read off the twin's monotone learning-curve envelope with log-linear interpolation. Values are censored at $1024/16=64$ when the noisy learner is less accurate than the twin at the smallest training size. Predictions are computed at $n_0=1024$ (\texttt{DDPROF\_N0=1024 python scripts/measure\_nsr.py}).
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{fig_inflation.pdf}
+\caption{Left, middle: observed against predicted sample-size inflation for the three noise mechanisms (dashed: equality; dotted: censoring limit). Right: change in memorisation against observed inflation, relative to each learner's noise-free twin.}\label{fig:inflation}
+\end{figure}
+
+\subsection{Numerical check of Proposition 3}\label{sec:lbcheck}
+Recall that Proposition~3 of the main paper gives exact memorisation and a CMI lower bound on \emph{singleton} examples, whose labels are uniform and independent of everything else. To check it, we generate 3000 points with 10 standard Gaussian features and labels drawn uniformly from $K_c\in\{2,5\}$ classes independently of the features, so that every supersample pair is a singleton pair. For each of 13 learners we run the standard supersample experiment ($n_0=200$, 64 selections, fresh randomness) and compare the measured memorisation with $a-1/K_c$, where $a$ is the mean training accuracy, and the measured loss-based CMI with $\psi_{K_c}(a)$ (script \texttt{scripts/lower\_bound\_check.py}; Table~\ref{tab:lb} of the main paper lists the results).
+
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Numerical check of Proposition~3 of the main paper on singleton data (labels uniform and independent of 10 Gaussian features; $n_0=200$, 64 selections): training accuracy $a$, memorisation against $a-1/K_c$, loss-based CMI against $\psi_{K_c}(a)$, and f-CMI.}\label{tab:lb}
+\input{generated/tab_lower_bound.tex}
+\end{table}
+
+\subsection{Unlearning cost}\label{sec:unlearning}
+Recall from the main paper (\Mref{sec:res-unlearning}) that the unlearning cost UNL measures how much a model would have to change to honour a deletion request, i.e.\ how much its predictions change when it is retrained exactly without the deleted example. The protocol is as follows. For each (dataset, learner), the training set $S$ ($n_0=\RNzero$ examples) is the first selection of the learner's tier-2 supersample experiment, so that the memorisation score of every example in $S$ is known. We train $f_S$ with seed 0. For 10 uniformly chosen examples and for the 10 most memorised examples $j\in S$, we retrain on $S\setminus\{j\}$ with the same seed and record (i) the fraction of test predictions on which $f_S$ and $f_{S\setminus\{j\}}$ disagree, (ii) whether they agree on every test point (a \emph{free} deletion) and (iii) whether the prediction on $x_j$ itself changes (the example is \emph{forgotten}). The headline UNL is (i) averaged over the 10 memorised deletions. The same protocol is applied to the learners of the three dials (CART depth, DP-LR $\varepsilon$, noisy-MLP noise scale) on \RDialNDatasets{} datasets (script \texttt{scripts/run\_v13.sh}; analysis \texttt{scripts/make\_figures\_v13.py}). It costs 21 extra fits per (dataset, learner) and runs in a few minutes for the whole study.
+
+Two remarks help to interpret the numbers. First, with a shared seed, learners whose randomness does not depend on the data (e.g.\ output perturbation, whose single noise draw is fixed by the seed) can have UNL close to zero even though their seed-only disagreement is large (\RUnlDPLRSeedDis\% for DP-LR at $\varepsilon=1$). Second, learners that consume randomness example by example (minibatch sampling, per-example label flips) re-draw it for many examples after a deletion; their UNL is close to their seed-only disagreement (median ratio \RUnlSeedRatio). UNL therefore measures the cost of exact unlearning against \emph{one} retrained model, which is what a practitioner who retrains with a fixed seed experiences; certified unlearning, which is defined in distribution, is a different and weaker requirement for randomised learners.
+
+\subsection{Support vectors, memorisation and unlearning in the SVM}\label{sec:svmcheck}
+Recall that the decision function of a soft-margin SVM depends only on its support vectors. In this section we check how this shows up in the memorisation and unlearning-cost results. For every dataset we take the SVM's training set $S$ used in the unlearning experiment (the first selection of its supersample, $n_0=200$), fit the SVM and class each example of $S$ as a non-support vector (dual weight $\alpha_j=0$), a margin support vector ($0<\alpha_j<C$), a correctly classified support vector with $\alpha_j=C$, or a misclassified support vector (which always has $\alpha_j=C$). Each example's memorisation score comes from the full supersample experiment. For up to 10 examples per class and dataset we delete the example, retrain with the same seed and record the share of test predictions that change and whether the example's own prediction changes.
+
+Table~\ref{tab:svmcheck} gives the results over \RSvmNDatasets{} datasets. Non-support vectors (\RSvmNonShare\% of examples) are hardly memorised and their deletion changes almost nothing; the small residual (\RSvmNonUnl\% of test predictions) comes from re-standardising the features on the training sample. Margin support vectors are not memorised either. Misclassified support vectors are memorised to some extent (mean \RSvmMisMem; above the non-support vectors on 18 of the 21 datasets that have any), because they are fitted in many other training samples that contain them, and deleting one changes \RSvmMisUnl\% of test predictions, but never its own prediction. The correctly classified support vectors with $\alpha_j=C$ are the most memorised (\RSvmBoundedTop\% of the ten most memorised examples) and the most costly to delete, and they are the only class whose own prediction flips on deletion (\RSvmBoundedSelf\%).
+\begin{table}[!htbp]\centering\small
+\caption{SVM training examples by support-vector class (pooled over \RSvmNDatasets{} datasets): share of examples, mean memorisation, share of the ten most memorised examples, and the effect of exact deletion (test predictions changed and share of deletions that change the example's own prediction).}\label{tab:svmcheck}
+\begin{tabular}{lrrrrr}\toprule
+Class & share (\%) & mean MEM & top-10 (\%) & UNL (\%) & own prediction flips (\%)\\\midrule
+non-support vector & \RSvmNonShare & \RSvmNonMem & \RSvmNonTop & \RSvmNonUnl & \RSvmNonSelf\\
+margin support vector ($0<\alpha_j<C$) & \RSvmMarginShare & \RSvmMarginMem & \RSvmMarginTop & \RSvmMarginUnl & \RSvmMarginSelf\\
+correct support vector, $\alpha_j=C$ & \RSvmBoundedShare & \RSvmBoundedMem & \RSvmBoundedTop & \RSvmBoundedUnl & \RSvmBoundedSelf\\
+misclassified support vector & \RSvmMisShare & \RSvmMisMem & \RSvmMisTop & \RSvmMisUnl & \RSvmMisSelf\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Neural dials: width, weight decay and dropout}\label{sec:nndials}
+Recall that a dial is one knob of one learner, turned step by step with everything else fixed. To test the two routes inside a neural family, we use a one-hidden-layer tanh MLP trained by plain minibatch SGD (batch 32, learning rate 0.5, 60 epochs, no clipping, no injected noise) and turn three knobs: the width $H\in\{2,8,32,128,512\}$ without weight decay, the same widths with weight decay $10^{-2}$, and, at width 128, the dropout rate on hidden units $p\in\{0,0.1,0.25,0.5,0.75\}$. All proxies, including the unlearning cost, are computed on \RNNNDatasets{} binary datasets (tier-2 with $K=32$; learning curves with 2 repetitions). For dropout we also record a noise-to-signal ratio: the norm of the difference between the dropout gradient and the gradient of the same minibatch without dropout, relative to the latter. Table~\ref{tab:nndials} lists the medians.
+\begin{table}[!htbp]\centering\scriptsize
+\caption{Neural dials (medians over \RNNNDatasets{} datasets). Best value per column within each dial in bold.}\label{tab:nndials}
+\resizebox{\textwidth}{!}{\input{generated/tab_nn_dials.tex}}
+\end{table}
+
+\section{A convolutional network on CIFAR-10}\label{sec:cifar}
+This section gives the details of the image check of \Mref{sec:res-routes}. Its purpose is to test whether the dials that separate the two routes on tabular data do the same inside a convolutional network on images, at the sample sizes of the rest of the study and on CPUs only.
+
+\paragraph{Data.} CIFAR-10 \citep{krizhevsky2009learning}: 32$\times$32 colour images in 10 classes. From the 50000 training images we draw a fixed pool of 20000, and from the 10000 test images a fixed test set of 2000. Pixels are scaled to $[0,1]$ and standardised per channel with the pool's mean and standard deviation, which we treat as public (so that DP-SGD does not need to account for them). There is no data augmentation.
+
+\paragraph{Network.} Three $3\times3$ convolutional layers with $c$, $2c$ and $4c$ channels, each followed by a ReLU; max-pooling ($2\times2$) after the first two; global average pooling; optional dropout with rate $p$; and a linear output layer. There is no batch normalisation, so that per-example gradients, and hence DP-SGD, apply unchanged. With $c=16$ the network has about 24\,000 parameters, and with $c=64$ about 370\,000.
+
+\paragraph{Training.} Ordinary settings use mini-batch SGD with momentum 0.9, learning rate 0.05, batch size 64 and 60 epochs, which is long enough for the wider networks to fit most of their training sample. Weight decay, when used, is $5\times10^{-3}$. DP-SGD uses Poisson sampling with rate $q=64/n$, per-example clipping to norm 1, Gaussian noise with multiplier $\sigma$ calibrated by the R\'enyi accountant for $(\varepsilon,10^{-5})$ over 60 epochs ($\sigma=\RCfwonesixdpeightsigma$ at $\varepsilon=8$ and \RCfwonesixdponesigma{} at $\varepsilon=1$ for $n=500$), and plain SGD with learning rate 0.5 and no momentum, as for the tabular DP-MLP. (With momentum 0.9, DP-SGD diverged at the larger training sizes.) Its noise-free twin is the same procedure with $\sigma=0$, so that the difference between the two is due to the privacy noise alone.
+
+\paragraph{Measurements.} The tier-2 proxies (memorisation, f-CMI, loss-based e-CMI, LiRA advantage) come from one supersample per setting with $n_0=500$ pairs and $K=32$ selections, every model trained with fresh randomness. N@90 is read from learning curves at $n\in\{125,250,500,1000,2000\}$ (two repetitions), as the smallest $n$ at which a setting reaches 90\% of its own accuracy gain over chance (10\%). For DP-SGD this own-plateau N@90 is unreliable, because the plateau itself is low, so we also report the \emph{observed inflation}: the factor by which the noise-free twin needs fewer images to reach the accuracy DP-SGD attains at $n=2000$ (log-interpolated on the twin's curve; censored at $2000/125=16$ when the twin is better already at $n=125$). The unlearning cost deletes the 10 most memorised and 5 random training images of one selection and retrains with the same seed. Because mini-batch SGD reshuffles its batches after any deletion, we also report a \emph{seed baseline}: the fraction of test predictions that change when the same sample is trained with a different seed.
+
+\paragraph{Results.} Table~\ref{tab:cifar} lists all thirteen settings. Three observations complement the main paper. First, the observed inflation of DP-SGD is $\RCfInfldpeight\times$ at $\varepsilon=8$ and more than $\RCfInfldpone\times$ at $\varepsilon=1$ (Fig.~\ref{M-fig:cifar}b). Second, clipping alone already lowers memorisation substantially (twin: \RCfwonesixclipmemmean\%, against \RCfwonesixmemmean\% for the momentum-trained network of the same width), but it also lowers accuracy (\RCfwonesixcliptestacc\% vs.\ \RCfwonesixtestacc\%); the twin is therefore the right reference for the privacy noise, and the momentum-trained network is not. Third, the unlearning cost is close to the seed baseline in every setting (ratio from \RCfUnlRatioMin{} to \RCfUnlRatioMax, median \RCfUnlRatioMed), so at this scale it reflects the reshuffling of mini-batches rather than the deleted image; the lowest ratio belongs to DP-SGD at $\varepsilon=1$, whose predictions are close to constant.
+
+\begin{table}[!htbp]\centering\scriptsize
+\caption{CIFAR-10 dials (small CNN; tier-2 proxies at $n_0=500$, $K=32$). N@90 is relative to each setting's own plateau. UNL: test predictions changed by deleting one of the 10 most memorised images; seed: test predictions changed by re-seeding instead. Best value per column within each dial in bold.}\label{tab:cifar}
+\resizebox{\textwidth}{!}{\input{generated/tab_cifar.tex}}
+\end{table}
+
+\section{Table conventions}\label{sec:conventions}
+In all comparison tables of the main paper and of this document, the best value(s) for each metric within each comparison is set in bold, together with the corresponding method where the comparison is across methods. ``Best'' means least data-dependent for dependency proxies, highest for accuracy and accuracy gains, lowest for bounds and error rates, and closest to the target for estimators and predictors compared with a known or observed value. Ties are all set in bold. In tables and figures, methods and quantities proposed in the paper are marked \ours. Bold is assigned automatically from the numbers as printed (\texttt{scripts/format\_tables.py}), so it reflects the rounding shown.
+
+\section{Limitations in more detail}\label{sec:limits}
+In this section we list the limitations of the study in more detail than space allows in the main paper (\Mref{sec:discussion}), grouped by what they affect.
+\paragraph{Estimation.} All proxies are Monte Carlo estimates at moderate training sizes ($n_0\le2000$ for tier-2 and $n_0\le1000$ for tier-1 proxies). Plug-in mutual-information estimators have a positive floor that shrinks with the number of selections $K$ (Table~\ref{tab:mival} of the main paper); comparisons across training sizes therefore use the same $K$ at every size. The likelihood-ratio membership audit shares shadow statistics across selections, so $\hat\varepsilon_{\mathrm{lb}}$ is a heuristic audit rather than a formal one; it gives lower bounds only. N@90 relative to a learner's own plateau rewards low, early plateaus, which is why accuracy is always reported alongside it.
+\paragraph{Scope.} All tasks are tabular (one uses image pixels), with at most 6000 training points and up to 10 classes. The neural learners are small MLPs; the main paper explains why further deep architectures would be largely redundant on these tasks (\Mref{sec:discussion}) and tests the neural case through width, weight-decay and dropout dials instead (Sect.~\ref{sec:nndials}). Deep networks on structured data at scale and pretrained in-context learners are not covered; the latter could not be downloaded in the build environment. Fit times are wall-clock times on one shared two-core machine.
+\paragraph{Learner set.} Ranks are relative to the learners compared. We mitigate this with effect-size profiles, raw-scale correlations and leave-one-family-out checks, but the pooling effect of the main paper shows that conclusions of the form ``dependency vs.\ X'' depend on the learner set by construction. The two non-private noise learners and the noise-scale dial cover one label-noise and one gradient-noise mechanism; other noise mechanisms (e.g.\ input noise or dropout) are not covered.
+\paragraph{Theory.} The dependency lower bounds hold only on singleton-type examples; for learnable structure only upper bounds are available. The predicted sample-size inflation is accurate for output perturbation and label randomisation but not for gradient noise.
+\paragraph{Scenarios.} Tuning uses four-configuration grids and 8-configuration or budgeted random search on eight datasets at $n\le1024$, with tier-2 proxies of tuned learners on eight datasets. The covariate-shift streams are semi-synthetic, and the four real regression streams are seasonal and drift only mildly (King County house prices hardly at all), so the strongest drift in the regression study is still that of the semi-synthetic streams.
+\paragraph{Private learners.} Mean imputation under missing values uses the training sample, so the DP learners are not end-to-end private in that data condition. Multi-class DP-LR uses one-vs-rest with a basic-composition budget split, which is not the most accurate private multi-class learner.
+\paragraph{Unlearning.} The unlearning-cost axis compares a model with a single exact retrain under the same seed, deletes one example at a time and uses 20 deletions per (dataset, learner). It does not evaluate approximate unlearning methods, batch deletions or distribution-level (certified) unlearning.
+\paragraph{References.} References were compiled without database access and are being verified against DBLP.
+
+\section{Reproducing the results}\label{sec:repro}
+The code repository (\url{https://github.com/nnikolaou/learning_algorithms_data_dependence_profiles}) contains the library (\texttt{ddprof/}), all experiment and analysis scripts (\texttt{scripts/}), unit tests (\texttt{tests/}), all result files and the LaTeX sources of the paper (\texttt{paper/}). Datasets are not redistributed: the PMLB and stream benchmarks are downloaded automatically, and the README lists the sources of the others. With Python~3 and the packages in \texttt{requirements.txt}:
+\begin{itemize}
+\item \texttt{make test} runs the unit tests (a few seconds);
+\item \texttt{make figures} regenerates every table, figure and number from the stored results (a few minutes);
+\item \texttt{make paper} formats the tables and builds the main paper and this supplementary material;
+\item \texttt{make all} re-runs the classification experiments from scratch (about a day on two CPU cores), and \texttt{make v13 v14 v15 v16 v11seeds} the unlearning-cost, neural-dial, regression, real-stream and data-split runs; the run scripts in \texttt{scripts/} document each stage and its cost.
+\item \texttt{make cifar} runs the CIFAR-10 check of Sect.~\ref{sec:cifar} (about 9 hours on two CPU cores; it needs \texttt{cifar-10-python.tar.gz} in \texttt{data\_cache/cifar10/}, which is not redistributed) and regenerates its table, figure and numbers.
+\end{itemize}
+All settings live in \texttt{ddprof/config.py}, and \texttt{DDPROF\_QUICK=1} gives a smoke test in a few minutes.
+
+
+\bibliographystyle{plainnat}
+{\small\bibliography{refs}}
+
+\appendix
+\section{Additional results}
+This appendix collects figures and tables that support the results above but are not needed to follow them.
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{fig_rank_heatmap.pdf}
+\caption{Rank vectors (default scenario) as a heatmap.}\label{fig:heatmap}
+\end{figure}
+
+\begin{table}[h]\centering\small
+\caption{Rank vectors in the tuned scenario (five datasets). $^\dagger$: untuned learner re-run under tuned settings.}\label{tab:rankstuned}
+\resizebox{\textwidth}{!}{\input{generated/tab_rank_vectors_tuned.tex}}
+\end{table}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\textwidth]{fig_tuning_delta.pdf}
+\caption{Change in mean rank from default to tuned (five datasets).}\label{fig:delta}
+\end{figure}
+
+\begin{table}[h]\centering\small
+\caption{Median raw values across datasets (default scenario). N@90$^\ast$: w.r.t.\ best algorithm (censored at $2n_{\max}$). flip: replace-one flip rate; disagr.: shared-seed disagreement; seed-only: disagreement across seeds on one sample; ESL: effective sample loss; drop: mean accuracy loss from influential dropping.}\label{tab:raw}
+\resizebox{\textwidth}{!}{\input{generated/tab_raw_medians.tex}}
+\end{table}
+
+\begin{table}[h]\centering\small
+\caption{Power-law fits $\mathrm{err}\approx a\,n^{-\alpha}+c$ (medians over datasets); non-monotone: share of curves with an error increase $>1$ point.}\label{tab:powerlaw}
+\input{generated/tab_powerlaw.tex}
+\end{table}
+
+\begin{table}[h]\centering\small
+\caption{Median accuracy loss (points) under each data condition relative to clean data at the same $n$.}\label{tab:conddrops}
+\input{generated/tab_condition_drops.tex}
+\end{table}
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{fig_learning_curves.pdf}
+\caption{Clean learning curves (default scenario, mean of 5 replicates); dotted: majority baseline.}\label{fig:lc}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.5\textwidth]{fig_drop_curves.pdf}
+\caption{Accuracy loss when dropping the most influential training points (coloured) vs.\ random points (black dotted); grey line: $\delta=0.03$. Dropping 16\% costs \RDropInfSixteen{} points vs.\ \RDropRndSixteen{} for random dropping; only \RFragNcellsLeFour{} of \RNCellsTwo{} cells lose 3 points with at most 4\% removed.}\label{fig:drop}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{fig_acc_cost.pdf}
+\caption{Left: accuracy rank vs.\ overall dependency rank. Right: median fit time at the largest $n$ (one core).}\label{fig:acc}
+\end{figure}
+\end{document}

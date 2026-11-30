@@ -1,0 +1,9 @@
+algo,n,rep,noise,acc,fit_time,failed,n_cfg,dataset
+Majority,16,0,0.0,0.761,0.0003199840002707788,False,,adult
+Majority,32,0,0.0,0.761,0.0001301259999308968,False,,adult
+Majority,64,0,0.0,0.761,0.00010404199929325841,False,,adult
+Majority,128,0,0.0,0.761,0.00010693199965317035,False,,adult
+Majority,256,0,0.0,0.761,0.0001511329992354149,False,,adult
+Majority,512,0,0.0,0.761,0.00017412400029570563,False,,adult
+Majority,1024,0,0.0,0.761,0.00011570900005608564,False,,adult
+Majority,2048,0,0.0,0.761,0.0001744700002745958,False,,adult

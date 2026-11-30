@@ -1,0 +1,46 @@
+\begin{tabular}{llrrrrrr}\toprule
+Dial & setting & $R^2$ (\%) & N@90 & MEM ($10^{-2}\sigma_y^2$) & e-CMI & MIA (\%) & UNL ($10^{-2}\sigma_y$)\\\midrule
+CART depth & 1 & 41.2 & 60 & \textbf{3.2} & \textbf{0.017} & \textbf{1.6} & \textbf{0.69} \\
+CART depth & 2 & 57.2 & \textbf{55} & 6.6 & 0.022 & 2.3 & 1.63\\
+CART depth & 3 & 67.7 & 64 & 13.8 & 0.036 & 5.0 & 2.68\\
+CART depth & 4 & 75.1 & 257 & 16.7 & 0.055 & 7.4 & 2.90\\
+CART depth & 6 & 81.5 & 345 & 22.4 & 0.162 & 20.5 & 4.38\\
+CART depth & 8 & \textbf{83.2} & 442 & 25.3 & 0.358 & 33.9 & 6.28\\
+CART depth & 12 & 79.5 & 326 & 27.2 & 0.593 & 45.8 & 8.74\\
+CART depth & $\infty$ & 79.3 & 294 & 27.4 & 0.690 & 49.7 & 9.21\\
+\midrule
+DP-SSP $\varepsilon$ & 0.25 & -2.1 & 2044 & \textbf{-2.1} & \textbf{0.009} & \textbf{-0.1} & \textbf{0.51} \\
+DP-SSP $\varepsilon$ & 0.5 & 39.4 & 1925 & -1.3 & 0.022 & 0.4 & 2.18\\
+DP-SSP $\varepsilon$ & 1 & 56.4 & 1528 & 2.0 & 0.024 & 0.1 & 1.43\\
+DP-SSP $\varepsilon$ & 2 & 66.8 & 966 & 4.1 & 0.025 & 0.2 & 4.85\\
+DP-SSP $\varepsilon$ & 4 & 68.8 & 545 & 3.2 & 0.024 & 0.0 & 0.94\\
+DP-SSP $\varepsilon$ & 8 & 69.6 & 354 & 2.9 & 0.024 & 0.6 & 1.14\\
+DP-SSP $\varepsilon$ & 16 & 69.9 & 213 & 2.4 & 0.023 & 0.8 & 1.16\\
+DP-SSP $\varepsilon$ & 64 & \textbf{70.1} & 66 & 2.6 & 0.016 & 3.1 & 1.21\\
+DP-SSP $\varepsilon$ & $\infty$ & \textbf{70.1} & \textbf{36} & 2.6 & 0.014 & 4.1 & 1.34\\
+\midrule
+noisy MLP $s$ & 0 & 88.9 & 338 & 9.6 & 0.036 & 6.5 & \textbf{8.96} \\
+noisy MLP $s$ & 1 & \textbf{89.9} & 416 & 9.4 & 0.033 & 6.2 & 10.63\\
+noisy MLP $s$ & 4 & 80.1 & 370 & 9.3 & 0.032 & 3.8 & 25.41\\
+noisy MLP $s$ & 16 & 28.9 & \textbf{31} & 14.4 & 0.025 & 0.7 & 80.93\\
+noisy MLP $s$ & 64 & -145.5 & 2048 & 10.0 & 0.022 & \textbf{-0.0} & 317.46\\
+noisy MLP $s$ & 256 & -260.0 & 2048 & \textbf{2.2} & \textbf{0.000} & 0.6 & 852.69\\
+\midrule
+MLP width & 2 & 83.7 & \textbf{129} & \textbf{4.2} & \textbf{0.028} & \textbf{2.0} & \textbf{6.27} \\
+MLP width & 8 & \textbf{93.9} & 174 & 7.2 & 0.032 & 5.6 & 6.71\\
+MLP width & 32 & 93.5 & 257 & 12.1 & 0.053 & 10.3 & 6.73\\
+MLP width & 128 & 93.2 & 382 & 17.5 & 0.080 & 14.2 & 13.89\\
+MLP width & 512 & 89.5 & 320 & 17.2 & 0.063 & 13.1 & 13.10\\
+\midrule
+MLP width + w.d. & 2 & 84.3 & \textbf{124} & \textbf{3.6} & \textbf{0.026} & \textbf{2.8} & 6.41\\
+MLP width + w.d. & 8 & 91.1 & 159 & 5.5 & 0.029 & 5.5 & \textbf{6.02} \\
+MLP width + w.d. & 32 & 92.6 & 210 & 8.7 & 0.036 & 8.5 & 6.53\\
+MLP width + w.d. & 128 & \textbf{93.1} & 256 & 12.2 & 0.054 & 11.0 & 14.49\\
+MLP width + w.d. & 512 & 89.3 & 391 & 15.5 & 0.057 & 12.0 & 12.97\\
+\midrule
+MLP dropout & 0 & \textbf{93.2} & 382 & 17.5 & 0.080 & 14.2 & 13.89\\
+MLP dropout & 0.1 & 90.0 & 311 & 12.1 & 0.045 & 8.7 & \textbf{13.55} \\
+MLP dropout & 0.25 & 85.3 & 300 & 8.4 & 0.034 & 5.9 & 17.27\\
+MLP dropout & 0.5 & 79.1 & \textbf{184} & 5.5 & 0.029 & 2.3 & 20.15\\
+MLP dropout & 0.75 & 75.2 & 195 & \textbf{3.9} & \textbf{0.026} & \textbf{0.6} & 25.03\\
+\bottomrule\end{tabular}

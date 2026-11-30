@@ -1,0 +1,9 @@
+algo,n,rep,noise,acc,fit_time,failed,n_cfg,dataset
+Majority,16,0,0.0,0.488,0.0009536669995213742,False,,covtype
+Majority,32,0,0.0,0.488,0.0001857349998317659,False,,covtype
+Majority,64,0,0.0,0.512,0.00016484299976582406,False,,covtype
+Majority,128,0,0.0,0.488,0.00015932899987092242,False,,covtype
+Majority,256,0,0.0,0.488,0.0001461120000385563,False,,covtype
+Majority,512,0,0.0,0.488,0.0001594099994690623,False,,covtype
+Majority,1024,0,0.0,0.512,0.00016460099959658692,False,,covtype
+Majority,2048,0,0.0,0.512,0.00020332100029918365,False,,covtype

@@ -1,0 +1,19 @@
+# datasets (downloaded or placed manually; not redistributed)
+data_cache/
+# intermediate outputs
+build/
+results_quick/
+figures_quick/
+generated_quick/
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+# LaTeX build files (PDFs of the paper are built with `make paper`)
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.toc
+paper/*.pdf

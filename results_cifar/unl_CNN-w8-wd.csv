@@ -1,0 +1,16 @@
+algo,kind,mem,disagree,self_change
+CNN-w8-wd,memorised,0.6666666666666666,0.6255,False
+CNN-w8-wd,memorised,0.631578947368421,0.675,False
+CNN-w8-wd,memorised,0.609090909090909,0.388,False
+CNN-w8-wd,memorised,0.6078431372549019,0.6115,True
+CNN-w8-wd,memorised,0.5367965367965368,0.675,False
+CNN-w8-wd,memorised,0.5303643724696356,0.36,True
+CNN-w8-wd,memorised,0.5101214574898786,0.4755,True
+CNN-w8-wd,memorised,0.5058823529411764,0.625,True
+CNN-w8-wd,memorised,0.49803921568627446,0.324,True
+CNN-w8-wd,memorised,0.4920634920634921,0.3225,False
+CNN-w8-wd,random,-0.21666666666666667,0.529,True
+CNN-w8-wd,random,0.09999999999999998,0.399,False
+CNN-w8-wd,random,0.12550607287449395,0.376,True
+CNN-w8-wd,random,-0.09411764705882353,0.3855,False
+CNN-w8-wd,random,0.4375,0.6145,True

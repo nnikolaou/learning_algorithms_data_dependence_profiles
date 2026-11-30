@@ -1,0 +1,9 @@
+algo,n,rep,noise,acc,fit_time,failed,dataset
+Majority,16,0,0.0,0.555,0.0021186809999562684,False,airlines
+Majority,32,0,0.0,0.445,0.0003679689998534741,False,airlines
+Majority,64,0,0.0,0.555,0.00013992699996379088,False,airlines
+Majority,128,0,0.0,0.555,0.00015241199980664533,False,airlines
+Majority,256,0,0.0,0.555,0.00013224000031186733,False,airlines
+Majority,512,0,0.0,0.555,0.00016278700013572234,False,airlines
+Majority,1024,0,0.0,0.555,0.00011711800016200868,False,airlines
+Majority,2048,0,0.0,0.555,0.00012180200019429321,False,airlines

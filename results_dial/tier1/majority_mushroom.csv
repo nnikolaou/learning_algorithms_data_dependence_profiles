@@ -1,0 +1,9 @@
+algo,n,rep,noise,acc,fit_time,failed,n_cfg,dataset
+Majority,16,0,0.0,0.518,0.0003257509997638408,False,,mushroom
+Majority,32,0,0.0,0.518,0.00014322800052468665,False,,mushroom
+Majority,64,0,0.0,0.518,0.00012047400014125742,False,,mushroom
+Majority,128,0,0.0,0.518,0.00011872400045831455,False,,mushroom
+Majority,256,0,0.0,0.518,0.0001740769994285074,False,,mushroom
+Majority,512,0,0.0,0.482,0.00018835399987437995,False,,mushroom
+Majority,1024,0,0.0,0.518,0.0001574099997014855,False,,mushroom
+Majority,2048,0,0.0,0.518,0.00015726299989182735,False,,mushroom

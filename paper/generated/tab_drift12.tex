@@ -1,0 +1,18 @@
+\begin{tabular}{llrrrrrrl}\toprule
+Stream & kind & drift loss & recent$-$random & \multicolumn{3}{c}{retraining gain, window} & River$-$retrain & best\\
+\cmidrule(lr){5-7} & & & & 256 & 1024 & 4096 & & \\\midrule
+airlines & real & 7.3 & +1.7 & +1.9 & +4.0 & \textbf{+4.4} & -1.2 & GBT [r4096]\\
+covtype & real & 14.0 & -2.6 & +18.4 & \textbf{+27.3} & +23.9 & -6.6 & RF [r]\\
+elec & real & 2.1 & -10.4 & +11.2 & \textbf{+12.6} & +10.7 & +7.5 & ARF [stream]\\
+weather & real & 3.8 & -1.6 & -2.8 & +1.6 & \textbf{+2.2} & -3.2 & SGD-MLP [r4096]\\
+\midrule
+agr\_a & synthetic & 8.8 & -10.2 & +22.2 & \textbf{+26.1} & +18.5 & -0.9 & RF [r]\\
+agr\_g & synthetic & 9.0 & -9.2 & +21.9 & \textbf{+25.0} & +17.3 & -1.7 & RF [r]\\
+sea\_a & synthetic & 2.5 & -2.1 & +4.6 & \textbf{+6.3} & +4.8 & -0.1 & MLP [r]\\
+sea\_g & synthetic & 2.9 & -3.7 & +5.0 & \textbf{+7.1} & +5.2 & -0.5 & DP-MLP($\varepsilon{=}8$) [r]\\
+\midrule
+adult$\sim$pc1 & shift & -17.9 & +0.1 & +0.2 & +1.0 & \textbf{+1.1} & -1.8 & GBT [r4096]\\
+magic$\sim$pc1 & shift & 19.3 & +11.0 & +19.7 & \textbf{+19.8} & +18.5 & -0.5 & SGD-MLP [r]\\
+phoneme$\sim$pc1 & shift & -14.0 & +7.7 & +1.2 & \textbf{+2.2} & +0.4 & -0.1 & SVM [r]\\
+spambase$\sim$pc1 & shift & 13.5 & +0.8 & \textbf{+5.6} & +4.5 & +2.5 & -1.5 & GBT [r]\\
+\bottomrule\end{tabular}

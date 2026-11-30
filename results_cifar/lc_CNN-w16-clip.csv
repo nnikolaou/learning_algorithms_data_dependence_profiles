@@ -1,0 +1,11 @@
+algo,n,rep,acc
+CNN-w16-clip,125,0,0.2265
+CNN-w16-clip,125,1,0.2145
+CNN-w16-clip,250,0,0.2295
+CNN-w16-clip,250,1,0.2355
+CNN-w16-clip,500,0,0.2785
+CNN-w16-clip,500,1,0.272
+CNN-w16-clip,1000,0,0.336
+CNN-w16-clip,1000,1,0.377
+CNN-w16-clip,2000,0,0.3755
+CNN-w16-clip,2000,1,0.3745

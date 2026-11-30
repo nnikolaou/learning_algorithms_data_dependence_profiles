@@ -1,0 +1,9 @@
+algo,n,rep,noise,acc,fit_time,failed,n_cfg,dataset
+Majority,16,0,0.0,0.492,0.0012102350001441664,False,,mnist_oe
+Majority,32,0,0.0,0.492,0.00029503799942176556,False,,mnist_oe
+Majority,64,0,0.0,0.492,0.00018838400046661263,False,,mnist_oe
+Majority,128,0,0.0,0.492,0.00023641100051463582,False,,mnist_oe
+Majority,256,0,0.0,0.492,0.00023755599977448583,False,,mnist_oe
+Majority,512,0,0.0,0.508,0.0002531790005377843,False,,mnist_oe
+Majority,1024,0,0.0,0.508,0.000263049999375653,False,,mnist_oe
+Majority,2048,0,0.0,0.508,0.00025774899950192776,False,,mnist_oe

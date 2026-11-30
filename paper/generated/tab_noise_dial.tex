@@ -1,0 +1,14 @@
+\begin{tabular}{lrrrrrr}\toprule
+Learner & noise/signal & accuracy & N@90 & MEM & f-CMI & MIA\\\midrule
+noisy MLP, $s=0$ & 0.0 & 91.6 & 405 & 0.054 & 0.036 & 0.098\\
+\textbf{noisy MLP, $s=1$}& 4.8 & \textbf{91.9} & \textbf{308} & 0.054 & 0.033 & 0.097\\
+noisy MLP, $s=4$ & 8.6 & 87.6 & 347 & 0.062 & 0.028 & 0.057\\
+noisy MLP, $s=16$ & 16.4 & 80.4 & 410 & 0.047 & 0.015 & 0.020\\
+\textbf{noisy MLP, $s=64$}& 27.0 & 75.3 & 1295 & 0.021 & 0.011 & \textbf{0.002} \\
+\textbf{noisy MLP, $s=256$}& 50.3 & 65.4 & 1574 & \textbf{0.010} & 0.009 & \textbf{0.002} \\
+\midrule
+SGD-MLP & 0.0 & 91.7 & 609 & 0.034 & 0.014 & 0.087\\
+Noisy-MLP & 4.8 & 90.3 & 320 & 0.064 & 0.034 & 0.111\\
+DP-MLP($\varepsilon{=}8$) & 16.0 & 90.9 & 717 & 0.036 & 0.010 & 0.062\\
+\textbf{DP-MLP($\varepsilon{=}1$)}& 69.0 & 83.0 & 1552 & 0.020 & \textbf{0.005} & 0.004\\
+\bottomrule\end{tabular}

@@ -1,0 +1,20 @@
+\begin{tabular}{lrrrrrrrrr}\toprule
+Setting & test acc.\ (\%) & N@90 & gap (\%) & MEM (\%) & f-CMI & e-CMI & MIA (\%) & UNL (\%) & seed (\%)\\\midrule
+width 8 & 36.0 & 1342 & \textbf{21.1} & \textbf{20.2} & \textbf{0.049} & \textbf{0.087} & \textbf{17.2} & 48.9 & 54.2\\
+width 16 & 38.1 & \textbf{1217} & 29.4 & 28.3 & 0.091 & 0.141 & 23.9 & 39.0 & 44.5\\
+width 32 & 39.8 & 1278 & 36.7 & 36.4 & 0.156 & 0.217 & 29.7 & \textbf{37.7} & 40.0\\
+width 64 & \textbf{40.5} & 1442 & 41.3 & 40.2 & 0.186 & 0.255 & 32.1 & 53.3 & 52.2\\
+\midrule
+width 8 + w.d. & 33.4 & 891 & \textbf{12.9} & \textbf{12.1} & \textbf{0.020} & \textbf{0.048} & \textbf{9.9} & 50.8 & 70.3\\
+width 16 + w.d. & 35.9 & 891 & 16.7 & 15.8 & 0.033 & 0.064 & 14.5 & 40.2 & 48.5\\
+width 32 + w.d. & 36.5 & 913 & 19.5 & 18.3 & 0.046 & 0.080 & 17.1 & 36.2 & 36.8\\
+width 64 + w.d. & \textbf{37.9} & \textbf{714} & 23.0 & 22.4 & 0.066 & 0.101 & 20.4 & \textbf{32.1} & 43.8\\
+\midrule
+width 32, dropout $p{=}0$ & \textbf{39.8} & 1278 & 36.7 & 36.4 & 0.156 & 0.217 & 29.7 & 37.7 & 40.0\\
+width 32, dropout $p{=}0.25$ & 39.0 & 1163 & 29.8 & 28.9 & 0.106 & 0.153 & 25.8 & \textbf{33.9} & 36.9\\
+width 32, dropout $p{=}0.5$ & 38.3 & \textbf{1121} & \textbf{23.3} & \textbf{22.3} & \textbf{0.075} & \textbf{0.108} & \textbf{21.9} & 38.9 & 43.2\\
+\midrule
+DP-SGD twin (no noise) & \textbf{27.7} & \textbf{926} & 5.8 & 6.1 & 0.003 & \textbf{0.030} & 5.1 & 38.2 & 34.2\\
+DP-SGD $\varepsilon{=}8$ & 22.8 & 1064 & 4.7 & 5.4 & 0.005 & 0.033 & 1.5 & 51.5 & 80.5\\
+DP-SGD $\varepsilon{=}1$ & 12.7 & 1662 & \textbf{0.8} & \textbf{1.1} & \textbf{0.001} & \textbf{0.030} & \textbf{-0.7} & \textbf{13.0} & 82.9\\
+\bottomrule\end{tabular}

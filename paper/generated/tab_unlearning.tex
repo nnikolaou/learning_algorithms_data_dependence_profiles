@@ -1,0 +1,24 @@
+\begin{tabular}{lrrrrr}\toprule
+Learner & UNL$^\dagger$, memorised (\%) & UNL, random (\%) & free deletions (\%) & forgotten (\%) & mean rank\\\midrule
+\textbf{DP-LR($\varepsilon{=}1$)}& \textbf{0.06} & \textbf{0.05} & 60 & 0 & \textbf{2.6} \\
+DP-RF($\varepsilon{=}1$) & 0.19 & 0.15 & 55 & 0 & 3.4\\
+DP-RF($\varepsilon{=}8$) & 0.26 & 0.17 & 35 & 5 & 4.7\\
+kNN & 0.45 & 0.16 & 35 & 15 & 5.3\\
+SVM & 0.52 & 0.18 & 50 & 50 & 6.0\\
+DP-LR($\varepsilon{=}8$) & 0.48 & 0.24 & 15 & 0 & 6.3\\
+NB & 0.73 & 0.17 & 40 & 20 & 8.0\\
+LDA & 0.77 & 0.31 & 20 & 20 & 8.1\\
+LR & 0.80 & 0.29 & 40 & 30 & 8.2\\
+ET & 1.46 & 1.00 & 0 & 90 & 10.0\\
+MLP & 1.33 & 0.53 & 0 & 80 & 10.9\\
+RF & 2.32 & 2.36 & 0 & 100 & 12.0\\
+SGD-MLP & 2.07 & 1.93 & 0 & 30 & 12.1\\
+AdaBoost & 2.71 & 1.80 & 0 & 60 & 13.0\\
+GBT & 3.05 & 2.27 & 0 & 90 & 13.2\\
+\textbf{CART}& 4.33 & 1.10 & \textbf{70} & 85 & 14.6\\
+DP-MLP($\varepsilon{=}8$) & 6.02 & 6.45 & 0 & 30 & 16.4\\
+Noisy-MLP & 7.07 & 6.76 & 0 & 55 & 17.5\\
+C-1NN & 8.54 & 7.75 & 0 & 80 & 17.9\\
+RR-LR & 22.73 & 16.52 & 0 & 40 & 20.0\\
+DP-MLP($\varepsilon{=}1$) & 35.35 & 35.27 & 0 & 40 & 20.9\\
+\bottomrule\end{tabular}

@@ -1,0 +1,9 @@
+algo,n,rep,noise,acc,fit_time,failed,n_cfg,dataset
+Majority,16,0,0.0,0.606,0.0005000700002710801,False,,spambase
+Majority,32,0,0.0,0.606,0.00019879699993907707,False,,spambase
+Majority,64,0,0.0,0.606,0.00036354700023366604,False,,spambase
+Majority,128,0,0.0,0.606,0.0002885049998440081,False,,spambase
+Majority,256,0,0.0,0.606,0.0002494360001037421,False,,spambase
+Majority,512,0,0.0,0.606,0.00020885200001430348,False,,spambase
+Majority,1024,0,0.0,0.606,0.0003634960003182641,False,,spambase
+Majority,2048,0,0.0,0.606,0.0002674889997251739,False,,spambase

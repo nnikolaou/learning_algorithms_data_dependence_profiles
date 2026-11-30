@@ -1,0 +1,10 @@
+\begin{tabular}{lrrrrrrr}\toprule
+Learner & nominal $\varepsilon$ & max $\hat\varepsilon_{\mathrm{lb}}$ & LiRA AUC & f-CMI & mem & N@90 & acc.\\\midrule
+\textbf{MLP}& $\infty$ & 4.19 & 0.692 & 0.082 & 0.089 & 489 & \textbf{0.933} \\
+SGD-MLP & $\infty$ & 3.38 & 0.587 & 0.014 & 0.034 & 609 & 0.917\\
+DP-MLP($\varepsilon{=}8$) & 8 & 0.55 & 0.562 & 0.010 & 0.036 & 717 & 0.909\\
+DP-MLP($\varepsilon{=}1$) & 1 & 0.02 & 0.504 & 0.005 & 0.020 & 1552 & 0.830\\
+\textbf{LR}& $\infty$ & 4.23 & 0.570 & 0.014 & 0.032 & \textbf{212} & 0.852\\
+DP-LR($\varepsilon{=}8$) & 8 & 0.12 & 0.511 & 0.005 & 0.021 & 527 & 0.812\\
+\textbf{DP-LR($\varepsilon{=}1$)}& 1 & \textbf{0.00} & \textbf{0.500} & \textbf{0.004} & \textbf{0.004} & 1686 & 0.774\\
+\bottomrule\end{tabular}

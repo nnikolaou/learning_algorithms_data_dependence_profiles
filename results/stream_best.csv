@@ -1,0 +1,4 @@
+dataset,best,best_acc,best_frozen,frozen_acc,best_retrain,retrain_acc,best_stream,stream_acc
+airlines,AdaBoost (retrain),0.613,GBT,0.5524,AdaBoost,0.613,ARF,0.61
+covtype,RF (retrain),0.9566,AdaBoost,0.8084,RF,0.9566,ARF,0.8904
+elec,ARF (stream),0.8704,DP-MLP(e=1),0.7058,DP-MLP(e=8),0.7956,ARF,0.8704

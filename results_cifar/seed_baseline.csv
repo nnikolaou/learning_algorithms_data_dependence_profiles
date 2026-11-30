@@ -1,0 +1,14 @@
+algo,seed_disagree
+CNN-w16-clip,0.342
+CNN-w16-dp1,0.829
+CNN-w16-dp8,0.8055
+CNN-w16-wd,0.485
+CNN-w16,0.4455
+CNN-w32-p0.25,0.3685
+CNN-w32-p0.5,0.432
+CNN-w32-wd,0.368
+CNN-w32,0.4
+CNN-w64-wd,0.438
+CNN-w64,0.522
+CNN-w8-wd,0.703
+CNN-w8,0.5425
