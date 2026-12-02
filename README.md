@@ -4,7 +4,7 @@ Code, results and LaTeX sources for the paper
 
 > **Data-dependency profiles of learning algorithms and two ways to forget your training set**  
 > Nikolaos Nikolaou (University College London)  
-> Preprint: arXiv:2612.00583
+> Under review; Preprint: arXiv:2612.00583
 
 Learning theory has many notions of an algorithm "not depending much on its training sample": stability,
 replicability, differential privacy (DP), conditional mutual information (CMI), compression, memorisation,
